@@ -10,6 +10,7 @@ const __dirname = path.dirname(__filename);
 
 // Path to root package.json (scripts/ is inside root)
 const packageJsonPath = path.resolve(__dirname, '../package.json');
+const pnpmCommand = 'npx --yes pnpm@10.34.5';
 
 // Interface for package.json structure
 interface PackageJson {
@@ -137,11 +138,8 @@ async function main() {
 
     // Update lockfile
     console.log('\n📦 Updating lockfile...');
-    try {
-        execSync('pnpm install', { stdio: 'inherit' });
-    } catch (e) {
-        console.warn('⚠️  pnpm install failed, continuing anyway...');
-    }
+    runCommand(`${pnpmCommand} install --lockfile-only --no-frozen-lockfile`);
+    runCommand(`${pnpmCommand} install --frozen-lockfile`);
 
     // 4. Git operations
     console.log('\ncommit & tag...');
