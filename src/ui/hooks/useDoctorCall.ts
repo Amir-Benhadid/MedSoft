@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { playBeep } from '@/ui/lib/sound';
+import { getAlarmSettings, playAlarmTone, AlarmSettings } from '@/ui/lib/sound';
 
 const STORAGE_KEY = 'doctor_call_active';
 
@@ -10,6 +10,7 @@ export interface UseDoctorCallOptions {
 export function useDoctorCall(options?: UseDoctorCallOptions) {
     const playSound = options?.playSound ?? true;
     const [isCalling, setIsCalling] = useState(false);
+    const [alarmSettings, setAlarmSettings] = useState<AlarmSettings>(getAlarmSettings);
 
     useEffect(() => {
         let prevStatus = localStorage.getItem(STORAGE_KEY) === 'true';
@@ -34,9 +35,13 @@ export function useDoctorCall(options?: UseDoctorCallOptions) {
         };
         window.addEventListener('storage', handleStorageChange);
 
+        const handleAlarmSettingsUpdate = () => setAlarmSettings(getAlarmSettings());
+        window.addEventListener('alarm-settings-update', handleAlarmSettingsUpdate);
+
         return () => {
             window.removeEventListener('doctor-call-update', handleLocalUpdate);
             window.removeEventListener('storage', handleStorageChange);
+            window.removeEventListener('alarm-settings-update', handleAlarmSettingsUpdate);
         };
     }, []);
 
@@ -44,21 +49,24 @@ export function useDoctorCall(options?: UseDoctorCallOptions) {
     useEffect(() => {
         if (!isCalling || !playSound) return;
 
+        const beepTimeouts: ReturnType<typeof setTimeout>[] = [];
         const playCallBeep = () => {
-            playBeep(880, 0.15);
-            setTimeout(() => playBeep(880, 0.15), 150);
+            for (let index = 0; index < alarmSettings.beeps; index += 1) {
+                beepTimeouts.push(setTimeout(() => playAlarmTone(alarmSettings.tone), index * 300));
+            }
         };
 
         // Play initial beep immediately
         playCallBeep();
 
         // Repeat every 2 seconds
-        const intervalId = setInterval(playCallBeep, 2000);
+        const intervalId = setInterval(playCallBeep, alarmSettings.intervalMs);
 
         return () => {
             clearInterval(intervalId);
+            beepTimeouts.forEach(clearTimeout);
         };
-    }, [isCalling, playSound]);
+    }, [isCalling, playSound, alarmSettings]);
 
     const callSecretary = () => {
         localStorage.setItem(STORAGE_KEY, 'true');

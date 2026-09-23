@@ -17,8 +17,9 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/ui/components/ui/alert-dialog";
-import { Trash2, AlertTriangle, Settings, Database, RefreshCw } from "lucide-react";
+import { Trash2, AlertTriangle, Settings, Database, RefreshCw, Volume2 } from "lucide-react";
 import { useState } from "react";
+import { ALARM_TONES, AlarmSettings, getAlarmSettings, playAlarmTone, saveAlarmSettings } from "@/ui/lib/sound";
 
 interface DoctorSettingsDialogProps {
     open: boolean;
@@ -29,6 +30,14 @@ export function DoctorSettingsDialog({ open, onOpenChange }: DoctorSettingsDialo
     const [isResetting, setIsResetting] = useState(false);
     const [isSeedingConversion, setIsSeedingConversion] = useState(false);
     const [conversionMessage, setConversionMessage] = useState<string | null>(null);
+    const [alarmSettings, setAlarmSettings] = useState<AlarmSettings>(getAlarmSettings);
+
+    const updateAlarmSettings = (updates: Partial<AlarmSettings>) => {
+        const nextSettings = { ...alarmSettings, ...updates };
+        setAlarmSettings(nextSettings);
+        saveAlarmSettings(nextSettings);
+        playAlarmTone(nextSettings.tone);
+    };
 
     const handleFactoryReset = async () => {
         setIsResetting(true);
@@ -68,6 +77,85 @@ export function DoctorSettingsDialog({ open, onOpenChange }: DoctorSettingsDialo
                 </DialogHeader>
 
                 <div className="py-4 space-y-4">
+                    {/* Alarm */}
+                    <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-4">
+                        <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2 mb-2">
+                            <Volume2 className="w-4 h-4" />
+                            Alarme d'appel
+                        </h3>
+                        <p className="text-sm text-slate-600 mb-3">
+                            Choisissez la tonalité utilisée lorsque la secrétaire appelle le médecin.
+                        </p>
+                        <div className="flex items-center gap-2">
+                            <select
+                                value={alarmSettings.tone}
+                                onChange={(event) => updateAlarmSettings({ tone: event.target.value as AlarmSettings['tone'] })}
+                                className="h-10 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                                {ALARM_TONES.map((tone) => (
+                                    <option key={tone.id} value={tone.id}>{tone.label}</option>
+                                ))}
+                            </select>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => playAlarmTone(alarmSettings.tone)}
+                                className="gap-2 bg-white"
+                            >
+                                <Volume2 className="w-4 h-4" />
+                                Tester
+                            </Button>
+                        </div>
+                        <div className="mt-3 rounded-md border border-blue-100 bg-white/70 p-3">
+                            <div className="flex items-center justify-between gap-3">
+                                <label htmlFor="alarm-volume" className="text-xs font-medium text-slate-600">
+                                    Volume de l'alarme
+                                </label>
+                                <span className="text-xs font-semibold text-blue-700">{alarmSettings.volume}%</span>
+                            </div>
+                            <input
+                                id="alarm-volume"
+                                type="range"
+                                min="0"
+                                max="100"
+                                step="5"
+                                value={alarmSettings.volume}
+                                onChange={(event) => updateAlarmSettings({ volume: Number(event.target.value) })}
+                                aria-label="Volume de l'alarme"
+                                className="mt-2 h-2 w-full cursor-pointer accent-blue-600"
+                            />
+                            <div className="mt-1 flex justify-between text-[11px] text-slate-400">
+                                <span>Muet</span>
+                                <span>Plus fort</span>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 mt-3">
+                            <label className="text-xs font-medium text-slate-600">
+                                Bips par alerte
+                                <select
+                                    value={alarmSettings.beeps}
+                                    onChange={(event) => updateAlarmSettings({ beeps: Number(event.target.value) })}
+                                    className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    {[1, 2, 3, 4].map((count) => <option key={count} value={count}>{count}</option>)}
+                                </select>
+                            </label>
+                            <label className="text-xs font-medium text-slate-600">
+                                Répétition
+                                <select
+                                    value={alarmSettings.intervalMs}
+                                    onChange={(event) => updateAlarmSettings({ intervalMs: Number(event.target.value) })}
+                                    className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value={1000}>Chaque seconde</option>
+                                    <option value={2000}>Toutes les 2 secondes</option>
+                                    <option value={3000}>Toutes les 3 secondes</option>
+                                    <option value={5000}>Toutes les 5 secondes</option>
+                                </select>
+                            </label>
+                        </div>
+                    </div>
+
                     {/* Seed Medicines */}
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                         <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2 mb-2">

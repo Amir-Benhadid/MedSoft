@@ -1,26 +1,26 @@
-import { app, BrowserWindow, ipcMain, protocol } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, protocol } from 'electron';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { setupORPCServer } from './orpc/server.js';
 import { closeDatabase } from './db/database.js';
+import { log } from './lib/log.js';
 import pkg from 'electron-updater';
 const { autoUpdater } = pkg;
-
-console.log('---------------------------------------------------');
-console.log('[DEBUG] Starting Electron Main Process');
-console.log('[DEBUG] Node Version:', process.version);
-console.log('[DEBUG] Electron Version:', process.versions.electron);
-console.log('[DEBUG] Chrome Version:', process.versions.chrome);
-console.log('[DEBUG] Modules Version (ABI):', process.versions.modules);
-console.log('[DEBUG] Platform:', process.platform);
-console.log('[DEBUG] Arch:', process.arch);
-console.log('---------------------------------------------------');
+const processStartedAt = log.start();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const isDevelopment = process.env.NODE_ENV === 'development';
+const isLinuxCompatibilityMode = process.platform === 'linux' && process.env.MEDSOFT_LINUX_COMPAT === '1';
+
+if (isLinuxCompatibilityMode) {
+	app.disableHardwareAcceleration();
+	app.commandLine.appendSwitch('disable-gpu');
+	app.commandLine.appendSwitch('ozone-platform', 'wayland');
+	app.commandLine.appendSwitch('xdg-portal-required-version', '999');
+}
 
 let loaderWindow: BrowserWindow | null = null;
 let mainWindow: BrowserWindow | null = null;
@@ -55,11 +55,11 @@ protocol.registerSchemesAsPrivileged([
 const gotTheLock = app.requestSingleInstanceLock();
 
 if (!gotTheLock) {
-	console.log('🚫 Another instance is already running. Quitting...');
+	log.warn('app.single-instance', { state: 'already-running' });
 	app.quit();
 } else {
 	app.on('second-instance', (event, commandLine, workingDirectory) => {
-		console.log('🔄 Second instance detected. Focusing existing window...');
+		log.info('app.single-instance', { state: 'focus-existing' });
 		// Someone tried to run a second instance, we should focus our window.
 		if (mainWindow) {
 			if (mainWindow.isMinimized()) mainWindow.restore();
@@ -76,6 +76,24 @@ const DEFAULT_HEIGHT = 550;
 const LOADER_WIDTH = 600;
 const LOADER_HEIGHT = 300;
 
+function addZoomShortcuts(window: BrowserWindow) {
+	window.webContents.on('before-input-event', (event, input) => {
+		if (input.type !== 'keyDown' || !input.control || input.alt || input.meta) return;
+
+		const currentZoom = window.webContents.getZoomFactor();
+		if (input.key === '0') {
+			event.preventDefault();
+			window.webContents.setZoomFactor(1);
+		} else if (input.key === '-' || input.key === '_') {
+			event.preventDefault();
+			window.webContents.setZoomFactor(Math.max(0.5, currentZoom - 0.1));
+		} else if (input.key === '+' || input.key === '=') {
+			event.preventDefault();
+			window.webContents.setZoomFactor(Math.min(3, currentZoom + 0.1));
+		}
+	});
+}
+
 /**
  * Creates a loader window that displays during app initialization or setup.
  * The loader window is frameless, transparent, and non-resizable.
@@ -84,11 +102,8 @@ const LOADER_HEIGHT = 300;
  * @param height - Height of the loader window in pixels
  */
 function createLoaderWindow(width: number, height: number) {
+	const startedAt = log.start();
 	const preloadPath = path.join(__dirname, 'preload.js');
-
-	console.log('🚀 Creating Cabinet Medical Loader window...');
-	console.log(`📁 Preload: ${preloadPath}`);
-	console.log(`🔧 Development: ${isDevelopment}`);
 
 	loaderWindow = new BrowserWindow({
 		width: width,
@@ -96,7 +111,7 @@ function createLoaderWindow(width: number, height: number) {
 		minWidth: width,
 		minHeight: height,
 		resizable: false,
-		backgroundColor: '#00000000',
+		backgroundColor: isLinuxCompatibilityMode ? '#f8fafc' : '#00000000',
 		webPreferences: {
 			nodeIntegration: false,
 			contextIsolation: true,
@@ -105,29 +120,45 @@ function createLoaderWindow(width: number, height: number) {
 			allowRunningInsecureContent: false,
 			experimentalFeatures: false,
 		},
-		titleBarStyle: 'hidden',
-		show: false,
-		frame: false,
-		transparent: true,
+		titleBarStyle: isLinuxCompatibilityMode ? 'default' : 'hidden',
+		autoHideMenuBar: true,
+		show: isLinuxCompatibilityMode,
+		frame: isLinuxCompatibilityMode,
+		transparent: !isLinuxCompatibilityMode,
 		center: true,
 		hasShadow: true,
 	});
+	addZoomShortcuts(loaderWindow);
 
 	if (isDevelopment) {
 		const port = process.env.PORT || 3001;
 		loaderWindow.loadURL(`http://127.0.0.1:${port}?window=loader`);
 	} else {
 		const htmlPath = path.join(__dirname, '../dist-react/index.html');
-		console.log(`📄 Loading HTML from: ${htmlPath}`);
 		loaderWindow.loadURL(`file://${htmlPath}?window=loader`);
 	}
 
 	loaderWindow.once('ready-to-show', () => {
-		console.log('✅ Loader window is ready to show');
+		if (isLinuxCompatibilityMode) {
+			loaderWindow?.focus();
+			log.finish(200, 'Setup screen loaded', startedAt);
+			return;
+		}
+
 		setTimeout(() => {
 			loaderWindow?.show();
-			console.log('✅ Loader window shown');
+			log.finish(200, 'Setup screen opened', startedAt);
 		}, 250);
+	});
+
+	loaderWindow.webContents.on('did-fail-load', (_event, errorCode) => {
+		log.error('Setup screen failed to load', { code: errorCode });
+	});
+	loaderWindow.webContents.on('render-process-gone', (_event, details) => {
+		log.error('Setup screen renderer stopped', { reason: details.reason });
+	});
+	loaderWindow.on('unresponsive', () => {
+		log.error('Setup screen is unresponsive');
 	});
 
 	loaderWindow.webContents.on('will-navigate', (event, url) => {
@@ -137,7 +168,7 @@ function createLoaderWindow(width: number, height: number) {
 			!url.startsWith('file://')
 		) {
 			event.preventDefault();
-			console.log('🚫 Blocked navigation to:', url);
+			log.warn('navigation.blocked');
 		}
 	});
 
@@ -151,9 +182,13 @@ function createLoaderWindow(width: number, height: number) {
  * The main window is resizable, frameless, and maximizes on first show.
  */
 function createMainWindow() {
-	const preloadPath = path.join(__dirname, 'preload.js');
+	if (mainWindow && !mainWindow.isDestroyed()) {
+		mainWindow.focus();
+		return;
+	}
 
-	console.log('🚀 Creating Cabinet Medical Main window...');
+	const startedAt = log.start();
+	const preloadPath = path.join(__dirname, 'preload.js');
 
 	mainWindow = new BrowserWindow({
 		width: 1200,
@@ -170,33 +205,58 @@ function createMainWindow() {
 			allowRunningInsecureContent: false,
 			experimentalFeatures: false,
 		},
-		titleBarStyle: 'hidden',
-		frame: false,
-		show: false,
+		titleBarStyle: isLinuxCompatibilityMode ? 'default' : 'hidden',
+		autoHideMenuBar: true,
+		frame: isLinuxCompatibilityMode,
+		show: isLinuxCompatibilityMode,
 		center: true,
 		hasShadow: true,
 	});
+	addZoomShortcuts(mainWindow);
 
 	if (isDevelopment) {
 		const port = process.env.PORT || 3001;
 		mainWindow.loadURL(`http://127.0.0.1:${port}?window=main`);
-		mainWindow.webContents.openDevTools();
+		if (process.env.MEDSOFT_OPEN_DEVTOOLS === '1') {
+			mainWindow.webContents.openDevTools();
+		}
 	} else {
 		const htmlPath = path.join(__dirname, '../dist-react/index.html');
 		mainWindow.loadURL(`file://${htmlPath}?window=main`);
 	}
 
 	mainWindow.once('ready-to-show', () => {
+		if (isLinuxCompatibilityMode) {
+			mainWindow?.maximize();
+			mainWindow?.focus();
+			log.finish(200, 'Main screen loaded', startedAt);
+			return;
+		}
+
 		mainWindow?.maximize();
 		mainWindow?.show();
+		log.finish(200, 'Main screen opened', startedAt);
+	});
+
+	mainWindow.webContents.on('did-fail-load', (_event, errorCode) => {
+		log.error('Main screen failed to load', { code: errorCode });
+	});
+	mainWindow.webContents.on('render-process-gone', (_event, details) => {
+		log.error('Main screen renderer stopped', { reason: details.reason });
+	});
+	mainWindow.on('unresponsive', () => {
+		log.error('Main screen is unresponsive');
+	});
+	mainWindow.on('closed', () => {
+		mainWindow = null;
 	});
 }
 
 const CONFIG_PATH = path.join(app.getPath('userData'), 'config.json');
-console.log('📂 User Data Path:', app.getPath('userData'));
-console.log('📄 Config Path:', CONFIG_PATH);
 
 let cachedConfig: any = null;
+let configLoaded = false;
+let configLoadPromise: Promise<any> | null = null;
 
 /**
  * Loads the application configuration from disk.
@@ -204,22 +264,37 @@ let cachedConfig: any = null;
  * @param force - If true, bypasses cache and reloads from disk
  * @returns The configuration object, or null if not found or error occurred
  */
-async function loadConfig(force: boolean = false) {
+function loadConfig(force: boolean = false): Promise<any> {
 	if (cachedConfig && !force) {
-		return cachedConfig;
+		return Promise.resolve(cachedConfig);
 	}
+	if (configLoaded && !force) return Promise.resolve(null);
+	if (configLoadPromise && !force) return configLoadPromise;
 
-	try {
-		console.log('📖 Attempting to read config from:', CONFIG_PATH);
-		const data = await fs.readFile(CONFIG_PATH, 'utf-8');
-		const config = JSON.parse(data);
-		console.log('✅ Config loaded:', config);
-		cachedConfig = config;
-		return config;
-	} catch (error) {
-		console.log('⚠️ No config found (or error reading):', error);
-		return null;
-	}
+	const startedAt = log.start();
+	configLoadPromise = (async () => {
+		try {
+			const data = await fs.readFile(CONFIG_PATH, 'utf-8');
+			const config = JSON.parse(data);
+			cachedConfig = config;
+			configLoaded = true;
+			log.finish(200, 'Configuration loaded', startedAt);
+			return config;
+		} catch (error) {
+			configLoaded = true;
+			const code = (error as NodeJS.ErrnoException).code;
+			if (code === 'ENOENT') {
+				log.debug('config.load', { state: 'missing' });
+			} else {
+				log.finish(500, 'config.load', startedAt, { code: code || 'unknown' });
+			}
+			return null;
+		}
+	})().finally(() => {
+		configLoadPromise = null;
+	});
+
+	return configLoadPromise;
 }
 
 /**
@@ -229,6 +304,7 @@ async function loadConfig(force: boolean = false) {
  */
 async function saveConfig(config: any) {
 	cachedConfig = config;
+	configLoaded = true;
 	await fs.writeFile(CONFIG_PATH, JSON.stringify(config, null, 2), 'utf-8');
 }
 
@@ -248,7 +324,7 @@ async function validateSetup(config: any): Promise<boolean> {
 		await fs.access(config.dbPath);
 		return true;
 	} catch (error) {
-		console.warn('⚠️ App is NOT setup: dbPath is missing or inaccessible:', config.dbPath);
+		log.warn('setup.validate', { reason: 'database-unavailable' });
 		return false;
 	}
 }
@@ -272,7 +348,7 @@ function setupIPC() {
 	});
 
 	ipcMain.handle('app:saveSetup', async (event, config: any) => {
-		console.log('💾 Saving setup config:', config);
+		log.info('setup.save');
 
 		if (config.logoPath) {
 			try {
@@ -288,12 +364,12 @@ function setupIPC() {
 				const destPath = path.join(assetsDir, fileName);
 
 				if (path.resolve(config.logoPath) !== path.resolve(destPath)) {
-					console.log(`🖼️ Copying logo during setup from ${config.logoPath} to ${destPath}`);
+					log.debug('setup.logo.copy');
 					await fs.copyFile(config.logoPath, destPath);
 					config.logoPath = destPath;
 				}
 			} catch (e) {
-				console.error("❌ Failed to copy logo during setup:", e);
+				log.error('setup.logo.copy');
 			}
 		}
 
@@ -317,17 +393,17 @@ function setupIPC() {
 				getDatabase();
 			}
 		} catch (e) {
-			console.error("Failed to re-init database:", e);
+			log.error('database.reinitialize');
 		}
 
 		if (syncParams.enabled && syncParams.url && syncParams.key) {
 			try {
 				const { syncFromSupabase } = await import('./services/supabaseSync.js');
-				console.log('🔄 Triggering Supabase Sync...');
+				const syncStartedAt = log.start();
 				const result = await syncFromSupabase(syncParams.url, syncParams.key);
-				console.log('✅ Sync Result:', result);
+				log.finish(200, 'supabase.sync', syncStartedAt, { success: result.success });
 			} catch (error) {
-				console.error("❌ Supabase Sync Failed:", error);
+				log.error('supabase.sync');
 			}
 		}
 
@@ -335,7 +411,7 @@ function setupIPC() {
 	});
 
 	ipcMain.handle('app:launchMainWindow', () => {
-		console.log('🚀 Launching main window...');
+		log.info('window.main.open');
 		createMainWindow();
 		if (loaderWindow) {
 			loaderWindow.close();
@@ -404,24 +480,17 @@ function setupIPC() {
 		try {
 			const appPath = app.getAppPath();
 			const filePath = path.join(appPath, filename);
-			console.log('📄 Reading CSV file:', filePath);
-
 			const content = await fs.readFile(filePath, 'utf-8');
-			console.log('✅ CSV file read successfully');
 			return content;
 		} catch (error) {
-			console.error('❌ Error reading CSV file:', error);
+			log.debug('csv.read', { source: 'app-path-failed' });
 			try {
 				const fallbackPath = path.join(process.cwd(), filename);
-				console.log('📄 Trying fallback path:', fallbackPath);
 				const content = await fs.readFile(fallbackPath, 'utf-8');
-				console.log('✅ CSV file read from fallback location');
+				log.info('csv.read', { source: 'fallback' });
 				return content;
 			} catch (fallbackError) {
-				console.error(
-					'❌ Error reading CSV file from fallback:',
-					fallbackError
-				);
+				log.error('csv.read');
 				throw fallbackError;
 			}
 		}
@@ -433,26 +502,19 @@ function setupIPC() {
 			try {
 				const appPath = app.getAppPath();
 				const filePath = path.join(appPath, filename);
-				console.log('💾 Writing CSV file:', filePath);
-
 				await fs.mkdir(path.dirname(filePath), { recursive: true });
 				await fs.writeFile(filePath, content, 'utf-8');
-				console.log('✅ CSV file written successfully');
 				return true;
 			} catch (error) {
-				console.error('❌ Error writing CSV file:', error);
+				log.debug('csv.write', { source: 'app-path-failed' });
 				try {
 					const fallbackPath = path.join(process.cwd(), filename);
-					console.log('💾 Trying fallback path:', fallbackPath);
 					await fs.mkdir(path.dirname(fallbackPath), { recursive: true });
 					await fs.writeFile(fallbackPath, content, 'utf-8');
-					console.log('✅ CSV file written to fallback location');
+					log.info('csv.write', { source: 'fallback' });
 					return true;
 				} catch (fallbackError) {
-					console.error(
-						'❌ Error writing CSV file to fallback:',
-						fallbackError
-					);
+					log.error('csv.write');
 					throw fallbackError;
 				}
 			}
@@ -473,12 +535,11 @@ function setupIPC() {
 			const fileName = `logo${ext}`;
 			const destPath = path.join(assetsDir, fileName);
 
-			console.log(`🖼️ Copying logo from ${sourcePath} to ${destPath}`);
 			await fs.copyFile(sourcePath, destPath);
 
 			return destPath;
 		} catch (error) {
-			console.error('❌ Failed to copy logo:', error);
+			log.error('logo.copy');
 			return null;
 		}
 	});
@@ -488,7 +549,7 @@ function setupIPC() {
 
 	ipcMain.handle('network:scan', async () => {
 		if (scanPromise) {
-			console.log('🔍 Scan already in progress, returning existing promise...');
+			log.debug('network.scan', { state: 'in-progress' });
 			return scanPromise;
 		}
 
@@ -497,15 +558,14 @@ function setupIPC() {
 			sharedScanner = new ServiceScanner();
 		}
 
-		console.log('🔍 Scanning for servers...');
-
+		const startedAt = log.start();
 		scanPromise = new Promise((resolve) => {
 			sharedScanner.start();
 
 			setTimeout(() => {
 				const results = sharedScanner.getServices();
 				sharedScanner.stop();
-				console.log(`🔍 Scan complete. Found ${results.length} servers.`);
+				log.finish(200, 'network.scan', startedAt, { services: results.length });
 				scanPromise = null;
 				resolve(results);
 			}, 5000);
@@ -515,7 +575,7 @@ function setupIPC() {
 	});
 
 	ipcMain.handle('app:factoryReset', async () => {
-		console.log('⚠️ FACTORY RESET TRIGGERED ⚠️');
+		log.warn('app.reset');
 
 		try {
 			const config = await loadConfig();
@@ -525,35 +585,33 @@ function setupIPC() {
 				const { closeDatabase } = await import('./db/database.js');
 				closeDatabase();
 			} catch (e) {
-				console.error("Failed to close database:", e);
+				log.error('database.close');
 			}
 
 			// 2. Delete Database File(s)
 			if (config && config.dbPath) {
 				try {
-					console.log('🗑️ Deleting database at:', config.dbPath);
 					await fs.rm(config.dbPath, { recursive: true, force: true });
 				} catch (e) {
-					console.error("Failed to delete database:", e);
+					log.error('database.delete');
 				}
 			}
 
 			// 3. Delete Config
 			try {
-				console.log('🗑️ Deleting config file:', CONFIG_PATH);
 				await fs.unlink(CONFIG_PATH);
 			} catch (e) {
-				console.error("Failed to delete config:", e);
+				log.error('config.delete');
 			}
 
 			// 4. Relaunch
-			console.log('🔄 Relaunching application...');
+			log.info('app.relaunch');
 			app.relaunch();
 			app.exit(0);
 
 			return true;
 		} catch (error) {
-			console.error("❌ Factory reset failed:", error);
+			log.error('app.reset');
 			throw error;
 		}
 	});
@@ -574,6 +632,8 @@ function setupIPC() {
 		return getLocalIP();
 	});
 
+	if (isDevelopment) return;
+
 	loadConfig().then(async (config) => {
 		const isSetup = await validateSetup(config);
 		if (isSetup && config && config.serverMode !== 'client') {
@@ -581,8 +641,9 @@ function setupIPC() {
 			const manager = ElectronServerManager.getInstance();
 			const businessName = config.businessName || 'Cabinet Medical';
 
-			console.log('🖥️ Starting Host Application Server...');
-			await manager.startServer(businessName);
+			const startedAt = log.start();
+			const result = await manager.startServer(businessName);
+			log.finish(result.success ? 200 : 500, 'Host server started', startedAt, { port: result.port });
 		}
 	});
 }
@@ -591,53 +652,46 @@ function setupIPC() {
  * Sets up the auto-updater to check for updates and notify the user.
  */
 function setupAutoUpdater() {
-	console.log('🔄 Setting up Auto Updater...');
-	autoUpdater.logger = console;
-
 	// Check for updates and notify
 	// This will download the update in the background and notify when ready
 	autoUpdater.checkForUpdatesAndNotify();
 
 	// IPC handlers for manual update checks if needed
 	ipcMain.handle('app:checkForUpdates', () => {
-		console.log('🔄 Manually checking for updates...');
+		log.info('updater.check');
 		return autoUpdater.checkForUpdates();
 	});
 
 	ipcMain.handle('app:quitAndInstall', () => {
-		console.log('🔄 Quitting and installing update...');
+		log.info('updater.install');
 		autoUpdater.quitAndInstall();
 	});
 
 	autoUpdater.on('checking-for-update', () => {
-		console.log('Checking for update...');
+		log.debug('updater.check');
 	});
 
 	autoUpdater.on('update-available', (info) => {
-		console.log('Update available.', info);
+		log.info('updater.available', { version: info.version });
 		mainWindow?.webContents.send('update-available', info);
 	});
 
 	autoUpdater.on('update-not-available', (info) => {
-		console.log('Update not available.', info);
+		log.debug('updater.not-available', { version: info.version });
 		mainWindow?.webContents.send('update-not-available', info);
 	});
 
 	autoUpdater.on('error', (err) => {
-		console.log('Error in auto-updater. ' + err);
+		log.error('updater.check', { message: err.message });
 		mainWindow?.webContents.send('update-error', err);
 	});
 
 	autoUpdater.on('download-progress', (progressObj) => {
-		let log_message = "Download speed: " + progressObj.bytesPerSecond;
-		log_message = log_message + ' - Downloaded ' + progressObj.percent + '%';
-		log_message = log_message + ' (' + progressObj.transferred + "/" + progressObj.total + ')';
-		console.log(log_message);
 		mainWindow?.webContents.send('download-progress', progressObj);
 	});
 
 	autoUpdater.on('update-downloaded', (info) => {
-		console.log('Update downloaded', info);
+		log.info('updater.downloaded', { version: info.version });
 		mainWindow?.webContents.send('update-downloaded', info);
 	});
 
@@ -645,30 +699,24 @@ function setupAutoUpdater() {
 }
 
 app.whenReady().then(async () => {
-	console.log('=== CABINET MEDICAL ELECTRON APP ===');
-	console.log(`📱 App: ${app.getName()} v${app.getVersion()}`);
-	console.log(`⚡ Electron: ${process.versions.electron}`);
-	console.log(`🌐 Chrome: ${process.versions.chrome}`);
-	console.log(`📦 Node: ${process.versions.node}`);
-	console.log(`💻 Platform: ${process.platform}`);
-	console.log(`🏗️ Architecture: ${process.arch}`);
-	console.log(`📂 App Path: ${app.getAppPath()}`);
-	console.log(`🔧 Development: ${isDevelopment}`);
+	Menu.setApplicationMenu(null);
 
 	try {
 		const cachePath = path.join(app.getPath('userData'), 'Cache');
 		fs.mkdir(cachePath, { recursive: true }).catch(() => {
 		});
-		console.log(`📦 Cache directory: ${cachePath}`);
 	} catch (error) {
-		console.warn('⚠️ Cache configuration (harmless warning)');
+		log.warn('cache.configure');
 	}
 
-	console.log('=====================================');
-
 	setupIPC();
-	setupAutoUpdater();
+	if (app.isPackaged) setupAutoUpdater();
 	setupORPCServer();
+	log.finish(200, 'MedSoft started', processStartedAt, {
+		mode: isDevelopment ? 'development' : 'production',
+		platform: process.platform,
+		electron: process.versions.electron,
+	});
 
 	const { net } = await import('electron');
 
@@ -734,16 +782,16 @@ app.whenReady().then(async () => {
 				try {
 					await fs.access(potentialAbsolutePath);
 					filePath = potentialAbsolutePath;
-					console.log(`   -> Detected absolute path (Windows fixed): ${filePath}`);
+					log.debug('books.resolve', { type: 'absolute' });
 				} catch {
 					filePath = path.join(booksDir, decodedPath);
-					console.log(`   -> Absolute check failed, treating as relative: ${filePath}`);
+					log.debug('books.resolve', { type: 'relative' });
 				}
 			} else {
 				filePath = path.join(booksDir, decodedPath);
 			}
 
-			console.log(`📚 Serving book: ${filePath}`);
+			log.debug('books.serve');
 
 			const buffer = await fs.readFile(filePath);
 			return new Response(buffer, {
@@ -753,7 +801,7 @@ app.whenReady().then(async () => {
 				}
 			});
 		} catch (error) {
-			console.error('❌ Error serving book:', error);
+			log.warn('books.serve', { status: 'not-found' });
 			return new Response('Not Found', { status: 404 });
 		}
 	});
@@ -798,7 +846,7 @@ app.whenReady().then(async () => {
 			});
 
 		} catch (error) {
-			console.error(`❌ Error handling local-resource request for ${url}:`, error);
+			log.warn('local-resource.serve', { status: 'not-found' });
 			return new Response('Not Found', { status: 404 });
 		}
 	});
@@ -806,10 +854,7 @@ app.whenReady().then(async () => {
 	const config = await loadConfig();
 	const isSetup = await validateSetup(config);
 
-	console.log('isSetup', isSetup);
-
-	if (isDevelopment && isSetup) {
-		console.log('🔧 Development mode detected and app is setup. Skipping loader.');
+	if (isDevelopment) {
 		createMainWindow();
 		return;
 	}
@@ -821,24 +866,24 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
-	console.log('🛑 App is quitting...');
+	log.info('app.quit');
 	closeDatabase();
 });
 
 app.on('window-all-closed', () => {
-	console.log('🚪 All windows closed');
+	log.debug('window.all-closed');
 	if (process.platform !== 'darwin') {
 		app.quit();
 	}
 });
 
 app.on('activate', async () => {
-	console.log('📱 App activated');
+	log.debug('app.activate');
 	if (loaderWindow === null && mainWindow === null) {
 		const config = await loadConfig();
 		const isSetup = await validateSetup(config);
 
-		if (isDevelopment && isSetup) {
+		if (isDevelopment) {
 			createMainWindow();
 			return;
 		}
@@ -873,20 +918,7 @@ app.on(
  */
 app.on('web-contents-created', (event: any, contents: any) => {
 	contents.setWindowOpenHandler(({ url }: { url: string }) => {
-		console.log('🪟 New window requested for:', url);
-		console.log('🔍 URL analysis:');
-		console.log('  - Starts with blob:', url.startsWith('blob:'));
-		console.log(
-			'  - Starts with http://localhost:',
-			url.startsWith('http://localhost')
-		);
-		console.log(
-			'  - Starts with https://localhost:',
-			url.startsWith('https://localhost')
-		);
-
 		if (url.startsWith('blob:')) {
-			console.log('✅ Allowing PDF blob popup');
 			return {
 				action: 'allow',
 				overrideBrowserWindowOptions: {
@@ -905,7 +937,6 @@ app.on('web-contents-created', (event: any, contents: any) => {
 			url.startsWith('http://localhost') ||
 			url.startsWith('https://localhost')
 		) {
-			console.log('✅ Allowing localhost popup');
 			return {
 				action: 'allow',
 				overrideBrowserWindowOptions: {
@@ -921,7 +952,6 @@ app.on('web-contents-created', (event: any, contents: any) => {
 		}
 
 		if (url.includes('/book-viewer')) {
-			console.log('✅ Allowing internal book viewer popup');
 			return {
 				action: 'allow',
 				overrideBrowserWindowOptions: {
@@ -938,9 +968,7 @@ app.on('web-contents-created', (event: any, contents: any) => {
 			};
 		}
 
-		console.log('🚫 Blocked new window for security:', url);
+		log.warn('window.open.blocked');
 		return { action: 'deny' };
 	});
 });
-
-console.log('🔧 Electron main process initialized');

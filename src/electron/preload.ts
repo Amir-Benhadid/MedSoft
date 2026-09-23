@@ -8,8 +8,6 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
-console.log('🔧 Cabinet Medical Preload Starting...');
-
 try {
 	/**
 	 * Electron API object exposed to the renderer process.
@@ -21,7 +19,6 @@ try {
 		 * @returns A success message string
 		 */
 		test: () => {
-			console.log('✅ ElectronAPI test successful');
 			return 'Cabinet Medical API is working!';
 		},
 
@@ -229,12 +226,7 @@ try {
 		seedLentilleConversion: () => ipcRenderer.invoke('app:seedLentilleConversion'),
 	};
 
-	console.log('🔧 Exposing electronAPI to main world...');
-
 	contextBridge.exposeInMainWorld('electronAPI', electronAPI);
-
-	console.log('✅ ElectronAPI exposed successfully');
-	console.log('📋 Available methods:', Object.keys(electronAPI));
 } catch (error) {
-	console.error('❌ Preload error:', error);
+	console.error('Electron preload failed:', error);
 }

@@ -21,7 +21,9 @@ function RootComponent() {
 	const [isSetup, setIsSetup] = useState(false);
 	const [config, setConfig] = useState<any>({});	// Determine window mode from URL
 	const searchParams = new URLSearchParams(window.location.search);
-	const isMainMode = searchParams.get('window') === 'main';
+	const windowMode = searchParams.get('window');
+	const isMainMode = windowMode === 'main' || (import.meta.env.DEV && windowMode !== 'loader');
+	const isDevelopmentLoader = import.meta.env.DEV && windowMode === 'loader';
 
 	const checkSetup = async () => {
 		try {
@@ -35,6 +37,11 @@ function RootComponent() {
 			setIsChecking(false);
 		}
 	};	useEffect(() => {
+		if (isDevelopmentLoader) {
+			window.electronAPI.launchMainWindow();
+			return;
+		}
+
 		checkSetup();
 	}, []);	const handleSetupComplete = () => {
 		checkSetup();
@@ -45,7 +52,7 @@ function RootComponent() {
 		window.electronAPI.launchMainWindow();
 	};
 
-	if (isChecking) {
+	if (isDevelopmentLoader || isChecking) {
 		return null;
 	}
 

@@ -46,10 +46,7 @@ const routerDef = {
 	sharedRecords: sharedRecordsRouter,
 };
 
-console.log('🔄 Initializing appRouter');
-console.log('Keys in routerDef:', Object.keys(routerDef));
 export const appRouter = os.router(routerDef);
-console.log('Keys in appRouter:', Object.keys(appRouter));
 
 /**
  * Type definition for the application router.

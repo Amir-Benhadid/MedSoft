@@ -1,5 +1,6 @@
 import dgram from 'dgram';
 import { networkInterfaces } from 'os';
+import { log } from '../lib/log.js';
 
 const BROADCAST_PORT = 41234;
 const BROADCAST_INTERVAL = 3000;
@@ -42,12 +43,11 @@ export class ServiceBroadcaster {
     start() {
         if (this.socket) return;
 
-        console.log('📡 Starting Service Broadcaster...');
         this.socket = dgram.createSocket('udp4');
 
         this.socket.bind(() => {
             this.socket?.setBroadcast(true);
-            console.log('📡 Broadcaster bound and ready');
+            log.debug('discovery.broadcast.ready');
         });
 
         const message = JSON.stringify({
@@ -60,7 +60,7 @@ export class ServiceBroadcaster {
             if (!this.socket) return;
             const buffer = Buffer.from(message);
             this.socket.send(buffer, 0, buffer.length, BROADCAST_PORT, '255.255.255.255', (err) => {
-                if (err) console.error('Broadcast error:', err);
+                if (err) log.error('discovery.broadcast');
             });
         };
 
@@ -80,7 +80,7 @@ export class ServiceBroadcaster {
             this.socket.close();
             this.socket = null;
         }
-        console.log('📡 Service Broadcaster stopped');
+        log.debug('discovery.broadcast.stop');
     }
 }
 
@@ -104,14 +104,11 @@ export class ServiceScanner {
         this.services.clear();
         this.isScanning = true;
 
-        console.log('🔍 Starting Service Scanner...');
         this.socket = dgram.createSocket('udp4');
 
         this.socket.on('message', (msg, rinfo) => {
-            console.log(`🔍 Scanner received packet from ${rinfo.address}:${rinfo.port} - ${msg.length} bytes`);
             try {
                 const data = JSON.parse(msg.toString());
-                console.log('📦 Packet data:', data);
                 if (data.type === 'CABINET_MEDICAL_DISCOVERY') {
                     const key = `${rinfo.address}:${data.port}`;
                     const service: DiscoveredService = {
@@ -125,22 +122,22 @@ export class ServiceScanner {
                     this.services.set(key, service);
 
                     if (isNew && onServiceFound) {
-                        console.log('✅ New service found:', service);
+                        log.debug('discovery.service', { state: 'new' });
                         onServiceFound(Array.from(this.services.values()));
                     }
                 }
             } catch (e) {
-                console.warn('⚠️ Ignored invalid discovery packet', e);
+                log.debug('discovery.packet', { state: 'invalid' });
             }
         });
 
         this.socket.on('error', (err) => {
-            console.error('🔍 Scanner socket error:', err);
+            log.error('discovery.scan');
             this.stop();
         });
 
         this.socket.bind(BROADCAST_PORT, () => {
-            console.log(`🔍 Scanner listening on port ${BROADCAST_PORT}`);
+            log.debug('discovery.scan.ready', { port: BROADCAST_PORT });
         });
     }
 
@@ -165,7 +162,7 @@ export class ServiceScanner {
             this.socket = null;
         }
         this.isScanning = false;
-        console.log('🔍 Service Scanner stopped');
+        log.debug('discovery.scan.stop');
     }
 }
 

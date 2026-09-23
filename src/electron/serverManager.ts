@@ -5,6 +5,7 @@ import http from 'http';
 import { Server } from 'socket.io';
 import { executeORPC } from './orpc/executor.js';
 import { ServiceBroadcaster } from './utils/discovery.js';
+import { log } from './lib/log.js';
 
 /**
  * Manages the embedded HTTP server running within the Electron main process.
@@ -49,20 +50,18 @@ export class ElectronServerManager {
 		error?: string;
 	}> {
 		if (this.isRunning) {
-			console.log('Server is already running');
+			log.debug('server.start', { state: 'already-running' });
 			return { success: true, port: 3001 };
 		}
 
 		if (this.isStarting) {
-			console.log('Server is already starting');
+			log.debug('server.start', { state: 'already-starting' });
 			return { success: false, error: 'Server is already starting' };
 		}
 
 		this.isStarting = true;
 
 		try {
-			console.log('🚀 Starting embedded server in Electron process...');
-
 			this.expressApp = express();
 			const PORT = process.env.PORT || 3001;
 
@@ -89,8 +88,7 @@ export class ElectronServerManager {
 
 			await new Promise<void>((resolve, reject) => {
 				this.server?.listen(PORT, () => {
-					console.log(`✅ Embedded server running on http://localhost:${PORT}`);
-					console.log('🔌 Socket.IO enabled for real-time updates');
+					log.info('server.ready', { port: Number(PORT), socket: true });
 					this.isRunning = true;
 					this.isStarting = false;
 
@@ -98,14 +96,14 @@ export class ElectronServerManager {
 						this.broadcaster = new ServiceBroadcaster(serverName, Number(PORT));
 						this.broadcaster.start();
 					} catch (e) {
-						console.error('Failed to start service broadcaster:', e);
+						log.error('discovery.broadcast.start');
 					}
 
 					resolve();
 				});
 
 				this.server?.on('error', (error) => {
-					console.error('❌ Server startup error:', error);
+					log.error('server.start');
 					this.isStarting = false;
 					reject(error);
 				});
@@ -114,7 +112,7 @@ export class ElectronServerManager {
 			return { success: true, port: Number(PORT) };
 		} catch (error) {
 			this.isStarting = false;
-			console.error('Error starting embedded server:', error);
+			log.error('server.start');
 			return {
 				success: false,
 				error: error instanceof Error ? error.message : 'Unknown error',
@@ -143,13 +141,11 @@ export class ElectronServerManager {
 	 */
 	public async stopServer(): Promise<{ success: boolean; error?: string }> {
 		if (!this.server || !this.isRunning) {
-			console.log('Server is not running');
+			log.debug('server.stop', { state: 'not-running' });
 			return { success: true };
 		}
 
 		try {
-			console.log('🛑 Stopping embedded server...');
-
 			if (this.broadcaster) {
 				this.broadcaster.stop();
 				this.broadcaster = null;
@@ -174,10 +170,10 @@ export class ElectronServerManager {
 			this.expressApp = null;
 			this.isRunning = false;
 
-			console.log('✅ Embedded server stopped successfully');
+			log.info('server.stop');
 			return { success: true };
 		} catch (error) {
-			console.error('Error stopping embedded server:', error);
+			log.error('server.stop');
 			return {
 				success: false,
 				error: error instanceof Error ? error.message : 'Unknown error',
@@ -262,7 +258,7 @@ export class ElectronServerManager {
 				res: express.Response,
 				_next: express.NextFunction
 			) => {
-				console.error('Server error:', err);
+				log.error('server.request');
 				res.status(500).json({
 					message: 'Internal server error',
 					error: err.message,
@@ -270,7 +266,6 @@ export class ElectronServerManager {
 			}
 		);
 
-		console.log('📝 RPC Route configured on /api/rpc');
 	}
 
 	/**
@@ -279,8 +274,7 @@ export class ElectronServerManager {
 	 */
 	public cleanup(): void {
 		if (this.isRunning) {
-			console.log('🧹 Cleaning up embedded server...');
-			this.stopServer().catch(console.error);
+			this.stopServer().catch(() => log.error('server.stop'));
 		}
 	}
 }

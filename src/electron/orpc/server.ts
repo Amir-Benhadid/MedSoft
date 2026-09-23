@@ -18,12 +18,8 @@ const IPC_CHANNEL = 'orpc:invoke';
  * executes them via executeORPC, and returns the results.
  */
 export function setupORPCServer() {
-	console.log('🔧 Setting up oRPC server...');
-
 	ipcMain.handle(IPC_CHANNEL, async (event: any, request: { procedure: string; input: any }) => {
 		return await executeORPC(request.procedure, request.input);
 	});
 
-	console.log('✅ oRPC server setup complete');
 }
-
