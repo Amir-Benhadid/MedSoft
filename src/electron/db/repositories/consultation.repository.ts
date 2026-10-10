@@ -213,7 +213,7 @@ export class ConsultationRepository {
             patient_id: consultationRow.patient_id,
             date: consultationRow.date,
             type: consultationRow.type,
-            status: consultationRow.status as 'pending' | 'completed',
+            status: consultationRow.status as 'pending' | 'completed' | 'abandoned',
             exclude_from_stats: Boolean(consultationRow.exclude_from_stats),
             created_at: consultationRow.created_at,
             updated_at: consultationRow.updated_at,
@@ -427,7 +427,7 @@ export class ConsultationRepository {
                         console.log('🔒 Secretary Mode or No Table: Skipping Consultation/ Clinical Data creation.');
                     }
 
-                    if (data.payment) {
+                    if (data.payment && data.status === 'completed') {
                         this.upsertInvoiceForConsultation({
                             consultationId: id,
                             patientId: data.patient_id,
@@ -453,7 +453,9 @@ export class ConsultationRepository {
                             `).get(data.patient_id, `${today}%`) as any;
                         }
 
-                        if (!data.exclude_from_stats && schedulingData && schedulingData.consultation_type_id) {
+                        // A draft consultation must not create a billable record. The invoice is
+                        // created only when the consultation is explicitly completed or paid.
+                        if (data.status === 'completed' && !data.exclude_from_stats && schedulingData && schedulingData.consultation_type_id) {
                             const typeData = this.db.prepare('SELECT amount FROM consultation_types WHERE id = ?').get(schedulingData.consultation_type_id) as any;
 
                             if (typeData) {
@@ -654,13 +656,14 @@ export class ConsultationRepository {
                     }
 
                     const consultMeta = hasConsultations
-                        ? this.db.prepare('SELECT patient_id, date, exclude_from_stats FROM consultations WHERE id = ?').get(id) as any
+                        ? this.db.prepare('SELECT patient_id, date, status, exclude_from_stats FROM consultations WHERE id = ?').get(id) as any
                         : null;
 
                     const consultationPatientId = patientId || consultMeta?.patient_id || null;
                     const consultationDate = updates.date || consultMeta?.date || now;
 
-                    if (consultationPatientId) {
+                    const canCreateInvoice = updates.status === 'completed' || consultMeta?.status === 'completed';
+                    if (consultationPatientId && canCreateInvoice) {
                         this.upsertInvoiceForConsultation({
                             consultationId: id,
                             patientId: consultationPatientId,
@@ -679,8 +682,27 @@ export class ConsultationRepository {
                 }
 
                 const consultFlags = hasConsultations
-                    ? this.db.prepare('SELECT patient_id, exclude_from_stats FROM consultations WHERE id = ?').get(id) as any
+                    ? this.db.prepare('SELECT patient_id, status, exclude_from_stats FROM consultations WHERE id = ?').get(id) as any
                     : null;
+
+                if (updates.status === 'abandoned') {
+                    const patientId = updates.patient_id || consultFlags?.patient_id;
+                    if (patientId) {
+                        const today = now.split('T')[0];
+                        // Keep paid invoices auditable, but remove unpaid provisional invoices.
+                        this.db.prepare('DELETE FROM invoices WHERE consultation_id = ? AND COALESCE(paid, 0) = 0').run(id);
+                        this.db.prepare(`
+                            UPDATE appointments SET state = 'left', updated_at = ?
+                            WHERE patient_id = ? AND state IN ('in_consultation', 'present', 'booked')
+                            AND start_time LIKE ?
+                        `).run(now, patientId, `${today}%`);
+                        this.db.prepare(`
+                            UPDATE waitlist_entries SET state = 'left', updated_at = ?
+                            WHERE patient_id = ? AND state IN ('in_consultation', 'waiting', 'in_progress')
+                            AND arrived_at LIKE ?
+                        `).run(now, patientId, `${today}%`);
+                    }
+                }
 
                 if (updates.status === 'completed' && !Boolean(updates.exclude_from_stats ?? consultFlags?.exclude_from_stats)) {
                     let patientId: string | null = null;

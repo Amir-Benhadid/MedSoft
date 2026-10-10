@@ -125,7 +125,9 @@ export const consultationsRouter = os.router({
                         `).run(
                             input.id,
                             JSON.stringify(currentData),
-                            input.updates.status === 'completed' && currentData.status !== 'completed' ? 'completion' : 'auto_save'
+                            input.updates.status === 'completed' && currentData.status !== 'completed'
+                                ? 'completion'
+                                : input.updates.status === 'abandoned' ? 'abandonment' : 'auto_save'
                         );
                     }
                 } catch(e) {
@@ -137,6 +139,10 @@ export const consultationsRouter = os.router({
             const success = repo.update(input.id, input.updates);
             if (success) {
                 broadcastChange('consultations', input.id);
+                if (input.updates.status === 'abandoned') {
+                    broadcastChange('appointments');
+                    broadcastChange('waitlist');
+                }
                 if (input.updates.payment) {
                     broadcastChange('invoices');
                     broadcastChange('appointments');

@@ -15,7 +15,7 @@ const waitlistEntrySchema = z.object({
     id: z.string(),
     patient_id: z.string(),
     arrived_at: z.string(),
-    state: z.enum(['waiting', 'in_consultation', 'in_rehabilitation', 'completed', 'paid', 'creance']),
+    state: z.enum(['waiting', 'in_consultation', 'in_rehabilitation', 'completed', 'paid', 'creance', 'left']),
     type: z.string().optional(),
     notes: z.string().optional(),
     needs_dilation: z.boolean(),
@@ -96,7 +96,7 @@ export const waitlistRouter = os.router({
         .input(
             z.object({
                 id: z.string(),
-                state: z.string(),
+                    state: z.enum(['waiting', 'in_consultation', 'in_rehabilitation', 'completed', 'paid', 'creance', 'left']),
             })
         )
         .handler(async ({ input }) => {

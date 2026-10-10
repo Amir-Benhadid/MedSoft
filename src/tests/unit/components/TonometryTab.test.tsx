@@ -4,7 +4,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import TonometryTab, { iopValues, pachymetryValues } from '@/ui/components/doctor/dashboard/TonometryTab';
+import TonometryTab, { iopValues } from '@/ui/components/doctor/dashboard/TonometryTab';
+import { PACHYMETRY_VALUES } from '@/ui/components/doctor/dashboard/types';
 import { useConsultationStore } from '@/ui/store/consultationStore';
 
 // Mock ResizeObserver / Radix Popover portal
@@ -34,10 +35,11 @@ describe('TonometryTab – value arrays', () => {
         expect(iopValues).toHaveLength(46);
     });
 
-    it('pachymetryValues starts at 400 and ends at 700', () => {
-        expect(pachymetryValues[0].value).toBe('400');
-        expect(pachymetryValues[pachymetryValues.length - 1].value).toBe('700');
-        expect(pachymetryValues).toHaveLength(301);
+    it('pachymetryValues includes an empty option followed by 400 to 700', () => {
+        expect(PACHYMETRY_VALUES[0].value).toBe('');
+        expect(PACHYMETRY_VALUES[1].value).toBe('400');
+        expect(PACHYMETRY_VALUES[PACHYMETRY_VALUES.length - 1].value).toBe('700');
+        expect(PACHYMETRY_VALUES).toHaveLength(302);
     });
 });
 

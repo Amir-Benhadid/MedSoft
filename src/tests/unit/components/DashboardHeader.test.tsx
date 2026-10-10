@@ -58,10 +58,13 @@ const defaultProps = {
     onBack: vi.fn(),
     saveMutation: mockSaveMutation,
     setIsFinishSheetOpen: vi.fn(),
+    onFinishConsultation: vi.fn(),
     isFinishSheetOpen: false,
     onOpenHistory: vi.fn(),
     onOpenPaymentHistory: vi.fn(),
+    onAbandonConsultation: vi.fn(),
     showFinishButton: true,
+    consultationStatus: 'pending' as const,
 };
 
 beforeEach(() => {
@@ -154,11 +157,30 @@ describe('DashboardHeader – save button', () => {
 // Finish consultation button
 // ═══════════════════════════════════════════════════════════════════════════════
 describe('DashboardHeader – finish button', () => {
-    it('clicking Terminer calls setIsFinishSheetOpen(true)', async () => {
+    it('clicking Terminer calls onFinishConsultation', async () => {
         const user = userEvent.setup();
         render(<DashboardHeader {...defaultProps} />);
         await user.click(screen.getByRole('button', { name: /Terminer la consultation/i }));
-        expect(defaultProps.setIsFinishSheetOpen).toHaveBeenCalledWith(true);
+        expect(defaultProps.onFinishConsultation).toHaveBeenCalledOnce();
+    });
+});
+
+describe('DashboardHeader – abandoned consultation', () => {
+    it('shows the patient-left action for a pending consultation', () => {
+        render(<DashboardHeader {...defaultProps} />);
+        expect(screen.getByRole('button', { name: /Patient parti/i })).toBeInTheDocument();
+    });
+
+    it('calls onAbandonConsultation when the patient-left action is clicked', async () => {
+        const user = userEvent.setup();
+        render(<DashboardHeader {...defaultProps} />);
+        await user.click(screen.getByRole('button', { name: /Patient parti/i }));
+        expect(defaultProps.onAbandonConsultation).toHaveBeenCalledOnce();
+    });
+
+    it('does not show the patient-left action for a completed consultation', () => {
+        render(<DashboardHeader {...defaultProps} consultationStatus="completed" />);
+        expect(screen.queryByRole('button', { name: /Patient parti/i })).not.toBeInTheDocument();
     });
 });
 

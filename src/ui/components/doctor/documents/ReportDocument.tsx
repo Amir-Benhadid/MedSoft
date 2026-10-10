@@ -438,7 +438,7 @@ export const generateReportPDF = async (
 				if (!isNaN(pioNum) && !isNaN(pachyNum)) {
 					// Apply formula: PIO corrigée = PIO mesurée – (CCT – 545)/50 × 2,5 mmHg
 					const corrected = pioNum - (pachyNum - 545) / 50 * 2.5;
-					return corrected.toFixed(1);
+					return corrected.toFixed(0);
 				}
 			}
 
@@ -585,7 +585,7 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 				const pachyNum = parseFloat(eyeData.pachymetry);
 				if (!isNaN(pioNum) && !isNaN(pachyNum)) {
 					const corrected = pioNum - (pachyNum - 545) / 50 * 2.5;
-					return corrected.toFixed(1);
+					return corrected.toFixed(0);
 				}
 			}
 			return '';
@@ -600,7 +600,7 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 			if (!isNaN(pioNum) && !isNaN(pachyNum)) {
 				// Apply formula: PIO corrigée = PIO mesurée – (CCT – 545)/50 × 2,5 mmHg
 				const corrected = pioNum - (pachyNum - 545) / 50 * 2.5;
-				return corrected.toFixed(1);
+				return corrected.toFixed(0);
 			}
 		}
 		return '';

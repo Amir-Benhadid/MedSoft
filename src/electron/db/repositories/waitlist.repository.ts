@@ -14,7 +14,7 @@ export interface WaitlistEntry {
     id: string;
     patient_id: string;
     arrived_at: string;
-    state: 'waiting' | 'in_consultation' | 'in_rehabilitation' | 'completed' | 'paid' | 'creance';
+    state: 'waiting' | 'in_consultation' | 'in_rehabilitation' | 'completed' | 'paid' | 'creance' | 'left';
     type?: string;
     notes?: string;
     needs_dilation: boolean;

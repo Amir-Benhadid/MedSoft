@@ -17,7 +17,7 @@ const appointmentSchema = z.object({
     end_time: z.string(),
     arrived_at: z.string().nullable().optional(),
     title: z.string().optional(),
-    state: z.enum(['booked', 'present', 'in_consultation', 'in_rehabilitation', 'completed', 'paid', 'creance']),
+    state: z.enum(['booked', 'present', 'in_consultation', 'in_rehabilitation', 'completed', 'paid', 'creance', 'left']),
     type: z.string().optional(),
     notes: z.string().optional(),
     needs_dilation: z.boolean(),

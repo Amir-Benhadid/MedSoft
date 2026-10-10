@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { ArrowLeft, Save, Loader2, Settings } from 'lucide-react';
+import { ArrowLeft, Save, Loader2, Settings, UserRoundX } from 'lucide-react';
 import { Button } from '@/ui/components/ui/button';
 import { UpdateIndicator } from '@/ui/components/UpdateIndicator';
 import { usePinDialog } from '@/ui/hooks/usePinDialog';
@@ -25,8 +25,9 @@ interface DashboardHeaderProps {
     isFinishSheetOpen: boolean;
     onOpenHistory: () => void;
     onOpenPaymentHistory: () => void;
+    onAbandonConsultation?: () => void;
     showFinishButton?: boolean;
-    consultationStatus?: 'pending' | 'completed';
+    consultationStatus?: 'pending' | 'completed' | 'abandoned';
 }
 
 export const DashboardHeader = memo(function DashboardHeader({
@@ -38,6 +39,7 @@ export const DashboardHeader = memo(function DashboardHeader({
     isFinishSheetOpen,
     onOpenHistory,
     onOpenPaymentHistory,
+    onAbandonConsultation,
     showFinishButton = true,
     consultationStatus
 }: DashboardHeaderProps) {
@@ -135,16 +137,31 @@ export const DashboardHeader = memo(function DashboardHeader({
                         <span className="text-lg">📅</span>
                     </Button>
 
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-2"
-                        onClick={() => saveMutation.mutate({ finish: false })}
-                    >
-                        {saveMutation.isPending && !isFinishSheetOpen ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                        Sauvegarder
-                        {isDirty && <span className="w-2 h-2 rounded-full bg-blue-500 ml-1" title="Modifications non sauvegardées" />}
-                    </Button>
+                    {consultationStatus !== 'abandoned' && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="gap-2"
+                            onClick={() => saveMutation.mutate({ finish: false })}
+                        >
+                            {saveMutation.isPending && !isFinishSheetOpen ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                            Sauvegarder
+                            {isDirty && <span className="w-2 h-2 rounded-full bg-blue-500 ml-1" title="Modifications non sauvegardées" />}
+                        </Button>
+                    )}
+
+                    {showFinishButton && consultationStatus === 'pending' && onAbandonConsultation && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="gap-2 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+                            onClick={onAbandonConsultation}
+                            title="Patient parti sans consultation"
+                        >
+                            <UserRoundX className="w-4 h-4" />
+                            Patient parti
+                        </Button>
+                    )}
 
                     {showFinishButton && (
                         <Button

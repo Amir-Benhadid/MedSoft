@@ -33,7 +33,7 @@
     ]
   },
   {
-    "title": "Compte rendu",
+    "title": "Certificat médical",
     "code": "CTF (LASER ARGON)",
     "type": "compte_rendu_acte",
     "body": "Le(la) patient(e) sus-nommé(e) a subi une photocoagulation au laser Argon pour : rétinopathie diabétique proliférante de l'œil {{fill: droit/gauche}}.",
@@ -47,7 +47,7 @@
     ]
   },
   {
-    "title": "Compte rendu",
+    "title": "Certificat médical",
     "code": "CTF (LASER YAG)",
     "type": "compte_rendu_acte",
     "body": "Le(la) patient(e) sus-nommé(e) a subi une capsulectomie au laser YAG pour : cataracte secondaire de l'œil {{fill: droit/gauche}}.",

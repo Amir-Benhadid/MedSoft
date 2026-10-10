@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { orpcClient } from '@/ui/lib/orpc/client';
 import { useToast } from "@/ui/hooks/use-toast";
-import { useConsultationStore } from '@/ui/store/consultationStore';
+import { runSyncDocuments, useConsultationStore } from '@/ui/store/consultationStore';
 import { useConsultationTypes } from '@/ui/hooks/useConsultationTypes';
 import { getLocalTodayDate, getDayRangeEncoded, getLocalISOString } from '@/ui/lib/time';
 import { useNavigate } from '@tanstack/react-router';
@@ -34,6 +34,8 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
     const { data: consultationTypes = [] } = useConsultationTypes();
     const [isFinishSheetOpen, setIsFinishSheetOpen] = useState(false);
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [isSwitchingConsultation, setIsSwitchingConsultation] = useState(false);
+    const [pendingConsultationSwitch, setPendingConsultationSwitch] = useState<any | null>(null);
     const isSharedRecordFlow = entrySource === 'shared_record';
 
     // Fetch Patient Details
@@ -112,7 +114,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                         const activeAppt = appointments.find(a => a.patient_id === patientId && ['present', 'booked', 'in_consultation'].includes(a.state));
                         
                         const waitlist = await orpcClient.waitlist.list({ start, end });
-                        const entry = waitlist.find(w => w.patient_id === patientId);
+                         const entry = waitlist.find(w => w.patient_id === patientId && ['waiting', 'in_consultation', 'in_rehabilitation'].includes(w.state));
 
                         if (activeAppt) {
                             await orpcClient.appointments.update({
@@ -200,7 +202,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                     const activeAppt = appointments.find(a => a.patient_id === patientId && ['present', 'booked', 'in_consultation'].includes(a.state));
                     
                     const waitlist = await orpcClient.waitlist.list({ start, end });
-                    const entry = waitlist.find(w => w.patient_id === patientId);
+                     const entry = waitlist.find(w => w.patient_id === patientId && ['waiting', 'in_consultation', 'in_rehabilitation'].includes(w.state));
                     
                     if (activeAppt) {
                         await orpcClient.appointments.update({
@@ -366,11 +368,14 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
 
     // 3. Finalize/Save Mutation
     const saveMutation = useMutation({
-        mutationFn: async ({ paymentData, finish, leave }: { paymentData?: any, finish: boolean, leave?: boolean }) => {
+        mutationFn: async ({ paymentData, finish, leave, abandon }: { paymentData?: any, finish: boolean, leave?: boolean, abandon?: boolean, switching?: boolean }) => {
             if (!currentConsultationId) {
                 toast({ title: "Action impossible", description: "Veuillez d'abord créer une consultation pour ce patient.", variant: "destructive" });
                 throw new Error("No active consultation");
             }
+
+            // Flush derived document fields before persisting the consultation.
+            runSyncDocuments();
 
             // Get standard state
             const state = useConsultationStore.getState();
@@ -389,7 +394,8 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                 },
                 prescription: { treatments: state.prescriptions },
                 documents_data: state.documentOverrides as any,
-                status: finish ? 'completed' : activeStatus,
+                patient_id: patientId,
+                status: abandon ? 'abandoned' : (finish ? 'completed' : activeStatus),
 
                 payment: paymentData ? {
                     amount: paymentData.amount,
@@ -397,7 +403,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                     method: 'cash',
                     consultation_type_id: paymentData.consultationType,
                 } : undefined,
-                exclude_from_stats: Boolean(activeConsultation?.exclude_from_stats)
+                exclude_from_stats: abandon ? true : Boolean(activeConsultation?.exclude_from_stats)
             };
 
             return await orpcClient.consultations.update({
@@ -406,10 +412,12 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
             });
         },
         onSuccess: (_, variables) => {
-            const title = variables.finish ? "Consultation terminée." : "Sauvegardée.";
+            const title = variables.abandon
+                ? "Consultation abandonnée."
+                : variables.finish ? "Consultation terminée." : "Sauvegardée.";
             toast({ title: "Succès", description: title });
             useConsultationStore.setState({ isDirty: false });
-            const shouldExitDashboard = !!onBack && (variables.finish || variables.leave || activeConsultation?.status === 'completed');
+            const shouldExitDashboard = !!onBack && !variables.switching && (variables.finish || variables.leave || variables.abandon || activeConsultation?.status === 'completed');
 
             queryClient.invalidateQueries({ queryKey: ['consultations', 'active', patientId] });
             queryClient.invalidateQueries({ queryKey: ['consultations', 'list', patientId] });
@@ -437,9 +445,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
     })();
 
     // Context Switching Logic
-    const handleSwitchConsultation = (newConsultation: any) => {
-        if (!currentConsultationId || currentConsultationId === newConsultation.id) return;
-
+    const navigateToConsultation = (newConsultation: any) => {
         // Check Mode Compatability
         const newMode = (newConsultation.type === 'Radiography') ? 'radiography' : 'normal';
 
@@ -457,8 +463,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
             return;
         }
 
-        // If mode is same, we can just switch state locally OR navigate to update URL for consistency.
-        // It's cleaner to navigate to keep URL in sync with state.
+        // Keep the URL in sync with the selected consultation.
         navigate({
             search: (prev: any) => ({
                 ...prev,
@@ -466,10 +471,48 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
             })
         });
 
-        // However, if we just navigate, we rely on the component re-rendering. 
-        // We can ALSO load immediately for snappiness if valid.
-        // But since we navigate, let's defer to the prop change reaction.
         setIsHistoryOpen(false);
+    };
+
+    const handleSwitchConsultation = (newConsultation: any) => {
+        if (!currentConsultationId || currentConsultationId === newConsultation.id) return;
+
+        if (useConsultationStore.getState().isDirty) {
+            setPendingConsultationSwitch(newConsultation);
+            return;
+        }
+
+        navigateToConsultation(newConsultation);
+    };
+
+    const handleSaveAndSwitch = async () => {
+        if (!pendingConsultationSwitch || isSwitchingConsultation || saveMutation.isPending) return;
+
+        const consultationToSwitchTo = pendingConsultationSwitch;
+        setIsSwitchingConsultation(true);
+
+        try {
+            await saveMutation.mutateAsync({ finish: false, switching: true });
+            setPendingConsultationSwitch(null);
+            navigateToConsultation(consultationToSwitchTo);
+        } catch {
+            // Keep the dialog open so the doctor can retry or discard the changes.
+        } finally {
+            setIsSwitchingConsultation(false);
+        }
+    };
+
+    const handleDiscardAndSwitch = () => {
+        if (!pendingConsultationSwitch || isSwitchingConsultation) return;
+
+        const consultationToSwitchTo = pendingConsultationSwitch;
+        useConsultationStore.setState({ isDirty: false });
+        setPendingConsultationSwitch(null);
+        navigateToConsultation(consultationToSwitchTo);
+    };
+
+    const handleCancelSwitch = () => {
+        if (!isSwitchingConsultation) setPendingConsultationSwitch(null);
     };
 
     // Helper: Is ANY consultation for today (matched by type)?
@@ -519,6 +562,11 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
         requiresInitialConsultation,
         history,
         handleSwitchConsultation,
+        pendingConsultationSwitch,
+        handleSaveAndSwitch,
+        handleDiscardAndSwitch,
+        handleCancelSwitch,
+        isSwitchingConsultation,
         isActiveConsultationToday,
         hasAnyTodayConsultation,
         hasTodayConsultation,

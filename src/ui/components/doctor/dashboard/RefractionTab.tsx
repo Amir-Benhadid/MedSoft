@@ -32,8 +32,8 @@ function RefractionTab({ readOnly, data, patient }: RefractionTabProps) {
     const { data: waitlist = [] } = useWaitlist(today);
 
     // Find active item (Appointment takes precedence)
-    const activeAppointment = appointments.find((a: any) => a.patient_id === patient?.id && a.state !== 'completed');
-    const activeWaitlist = !activeAppointment ? waitlist.find((w: any) => w.patient_id === patient?.id && w.state !== 'completed') : null;
+    const activeAppointment = appointments.find((a: any) => a.patient_id === patient?.id && !['completed', 'paid', 'left'].includes(a.state));
+    const activeWaitlist = !activeAppointment ? waitlist.find((w: any) => w.patient_id === patient?.id && !['completed', 'paid', 'left'].includes(w.state)) : null;
 
     const toggleApptDilation = useToggleDilation();
     const toggleWaitlistDilation = useWaitlistToggleDilation();

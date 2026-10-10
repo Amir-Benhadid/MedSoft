@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { orpcClient } from '@/ui/lib/orpc/client';
 import { ReadOnlyRefractionDisplay } from './dashboard/readonly/ReadOnlyRefractionDisplay';
 import { ReadOnlyClinicalExamDisplay } from './dashboard/readonly/ReadOnlyClinicalExamDisplay';
+import { UnsavedConsultationDialog } from './dashboard/UnsavedConsultationDialog';
 
 interface DoctorDashboardProps {
     patientId: string;
@@ -43,6 +44,11 @@ export default function RadiographyDashboard({ patientId, consultationId, onBack
         currentConsultationStatus,
         isExcludedFromStats,
         handleSwitchConsultation,
+        pendingConsultationSwitch,
+        handleSaveAndSwitch,
+        handleDiscardAndSwitch,
+        handleCancelSwitch,
+        isSwitchingConsultation,
         isActiveConsultationToday
     } = useDoctorDashboardLogic({ patientId, onBack, mode: 'radiography', consultationId });
 
@@ -175,6 +181,15 @@ export default function RadiographyDashboard({ patientId, consultationId, onBack
                 consultations={history}
                 currentConsultationId={currentConsultationId}
                 onSelectConsultation={handleSwitchConsultation}
+                isSwitchingConsultation={isSwitchingConsultation}
+            />
+
+            <UnsavedConsultationDialog
+                open={!!pendingConsultationSwitch}
+                isSaving={isSwitchingConsultation || saveMutation.isPending}
+                onSave={handleSaveAndSwitch}
+                onDiscard={handleDiscardAndSwitch}
+                onCancel={handleCancelSwitch}
             />
         </div>
     );

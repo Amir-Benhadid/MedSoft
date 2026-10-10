@@ -217,7 +217,7 @@ export const ConsultationSchema = z.object({
     patient_id: z.string(),
     date: z.string(),
     type: z.string().optional().default('Consultation'),
-    status: z.enum(['pending', 'completed']).default('pending'),
+    status: z.enum(['pending', 'completed', 'abandoned']).default('pending'),
     exclude_from_stats: z.boolean().optional().default(false),
 
     // JSON Columns

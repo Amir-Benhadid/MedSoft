@@ -123,6 +123,7 @@ export class StatsRepository {
             LEFT JOIN patients p ON i.patient_id = p.id
             LEFT JOIN consultations c ON i.consultation_id = c.id
             WHERE i.created_at >= ? AND i.created_at <= ?
+              AND c.status = 'completed'
               AND COALESCE(c.exclude_from_stats, 0) = 0
             ORDER BY i.created_at DESC
         `;

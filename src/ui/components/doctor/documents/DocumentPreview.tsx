@@ -832,7 +832,7 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
                                                 if (!isNaN(pioNum) && !isNaN(pachyNum)) {
                                                     // Apply formula: PIO corrigée = PIO mesurée – (CCT – 545)/50 × 2,5 mmHg
                                                     const corrected = pioNum - (pachyNum - 545) / 50 * 2.5;
-                                                    return corrected.toFixed(1);
+                                                    return corrected.toFixed(0);
                                                 }
                                             }
 

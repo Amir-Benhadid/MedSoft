@@ -62,7 +62,7 @@ export default function Waitlist({ date = new Date() }: WaitlistProps) {
     };
 
     const handleUpdateStatus = (id: string, state: string) => {
-        updateStatusMutation.mutate({ id, state }, {
+        updateStatusMutation.mutate({ id, state: state as WaitlistEntry['state'] }, {
             onError: (err: any) => toast({ description: "Erreur lors de la mise à jour: " + err.message, variant: "destructive" })
         });
     };
@@ -86,7 +86,7 @@ export default function Waitlist({ date = new Date() }: WaitlistProps) {
     const waitingPatients = waitlist?.filter(e => e.state === 'waiting') || [];
     const inProgressPatients = waitlist?.filter(e => e.state === 'in_consultation') || [];
     const rehabilitationPatients = waitlist?.filter(e => e.state === 'in_rehabilitation') || [];
-    const completedPatients = waitlist?.filter(e => ['completed', 'paid', 'creance'].includes(e.state)) || [];
+    const completedPatients = waitlist?.filter(e => ['completed', 'paid', 'creance', 'left'].includes(e.state)) || [];
 
     return (
         <div className="flex flex-col h-full">

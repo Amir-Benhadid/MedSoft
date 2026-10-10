@@ -78,12 +78,8 @@ export const generateMedicalRecordPDF = async (
 ): Promise<Uint8Array> => {
 	const { page, width, helvetica, helveticaBold, LEFT_MARGIN, RIGHT_MARGIN, TEXT_SIZES, LINE_HEIGHTS } = context;
 
-	// Title code usually maps to what we want to display as main title, or we use the 'title' field
-	// The new JSON has 'title' (e.g. "Bilan") and 'code' (e.g. "BILAN CARDIO VASCULAIRE")
-	// Let's use the Code as the main title if it looks like a title, otherwise combine/use logical one.
-	// For "Bilan", "BILAN CARDIO VASCULAIRE" is good.
-	// For "Compte rendu", "REPONSE HTA" is good.
-	const displayTitle = medicalRecord.code.toUpperCase();
+	// Keep the code as the internal document identifier and print the human-facing title.
+	const displayTitle = medicalRecord.title;
 
 	let y = drawTitle(context, displayTitle, drawDocumentHeader(context, patient, DocumentUtils.calculateAge));
 

@@ -33,6 +33,7 @@ interface HistorySheetProps {
     consultations: ConsultationHistoryItem[];
     currentConsultationId: string | null;
     onSelectConsultation: (consultation: any) => void;
+    isSwitchingConsultation?: boolean;
     onCreateConsultation?: () => void;
     showCreate?: boolean;
 }
@@ -43,6 +44,7 @@ export function HistorySheet({
     consultations,
     currentConsultationId,
     onSelectConsultation,
+    isSwitchingConsultation = false,
     onCreateConsultation,
     showCreate = true,
 }: HistorySheetProps) {
@@ -97,10 +99,11 @@ export function HistorySheet({
                                         return (
                                             <div
                                                 key={consultation.id}
-                                                onClick={() => !isCurrent && onSelectConsultation(consultation)}
+                                                onClick={() => !isCurrent && !isSwitchingConsultation && onSelectConsultation(consultation)}
                                                 className={cn(
                                                     "flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all border-2",
                                                     baseBg,
+                                                    isSwitchingConsultation && !isCurrent && "pointer-events-none opacity-70",
                                                     isCurrent ? "border-blue-500 shadow-md cursor-default" : cn(borderColor, hoverBorder, "hover:shadow-sm")
                                                 )}
                                             >

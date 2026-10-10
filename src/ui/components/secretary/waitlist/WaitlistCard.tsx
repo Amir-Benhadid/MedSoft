@@ -45,6 +45,7 @@ export const WaitlistCard = memo(({ entry, onRemove, onToggleDilation, onUpdateS
             case 'completed': return 'bg-orange-500/5 border-orange-500/20';
             case 'paid': return 'bg-emerald-500/5 border-emerald-500/20';
             case 'creance': return 'bg-red-500/5 border-red-500/20';
+            case 'left': return 'bg-slate-500/5 border-slate-500/20';
             default: return 'bg-secondary/30 hover:bg-secondary/50 border-transparent';
         }
     };
@@ -54,6 +55,7 @@ export const WaitlistCard = memo(({ entry, onRemove, onToggleDilation, onUpdateS
             case 'in_consultation': return <Badge variant="secondary" className="bg-primary/15 text-primary hover:bg-primary/20">En cours</Badge>;
             case 'completed': return <Badge variant="secondary" className="bg-orange-500/15 text-orange-700 dark:text-orange-400 hover:bg-orange-500/20">Terminé</Badge>;
             case 'paid': return <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20">Payé</Badge>;
+            case 'left': return <Badge variant="secondary" className="bg-slate-500/15 text-slate-700 dark:text-slate-400 hover:bg-slate-500/20">Parti</Badge>;
             default: return <Badge variant="outline" className="text-muted-foreground border-border">En attente</Badge>;
         }
     };
@@ -73,6 +75,7 @@ export const WaitlistCard = memo(({ entry, onRemove, onToggleDilation, onUpdateS
                 entry.state === 'in_consultation' && "bg-blue-500",
                 entry.state === 'completed' && "bg-orange-500",
                 entry.state === 'paid' && "bg-emerald-500",
+                entry.state === 'left' && "bg-slate-500",
             )} />
 
             <div className="p-3 pl-4 flex flex-col gap-2">

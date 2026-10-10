@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DocumentPrinter } from '../PrintingLogic';
-import { useConsultationStore } from '@/ui/store/consultationStore';
+import { runSyncDocuments, useConsultationStore } from '@/ui/store/consultationStore';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatNumberWithSign } from '@/shared/formatters';
 import genericRecords from '../medical_records_structured.json';
@@ -18,6 +18,9 @@ export const usePrintHandlers = ({
     const [showPreview, setShowPreview] = useState(false);
 
     const getPrintOptions = useCallback(() => {
+        // Flush derived document fields before generating a preview or PDF.
+        runSyncDocuments();
+
         const state = useConsultationStore.getState();
         const documentType = activeDocTab;
         const overrides = state.documentOverrides;

@@ -15,6 +15,7 @@ import { useDocumentSync } from '@/ui/hooks/useDocumentSync';
 import { useContactLensSync } from '@/ui/hooks/useContactLensSync';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/ui/components/ui/dialog';
 import { Button } from '@/ui/components/ui/button';
+import { UnsavedConsultationDialog } from './dashboard/UnsavedConsultationDialog';
 
 interface DoctorDashboardProps {
     patientId: string;
@@ -42,6 +43,11 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
         currentConsultationStatus,
         isExcludedFromStats,
         handleSwitchConsultation,
+        pendingConsultationSwitch,
+        handleSaveAndSwitch,
+        handleDiscardAndSwitch,
+        handleCancelSwitch,
+        isSwitchingConsultation,
         isActiveConsultationToday,
         hasAnyTodayConsultation,
         createConsultationMutation
@@ -49,6 +55,7 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
 
     const [isPaymentHistoryOpen, setIsPaymentHistoryOpen] = useState(false);
     const [showUnsavedPrompt, setShowUnsavedPrompt] = useState(false);
+    const [showAbandonPrompt, setShowAbandonPrompt] = useState(false);
     const isDirty = useConsultationStore(state => state.isDirty);
 
     const handleBack = () => {
@@ -68,6 +75,10 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
         setShowUnsavedPrompt(false);
         useConsultationStore.setState({ isDirty: false });
         onBack?.();
+    };
+
+    const handleAbandonConsultation = () => {
+        setShowAbandonPrompt(true);
     };
 
     const handleFinishConsultation = () => {
@@ -106,7 +117,8 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
                 isFinishSheetOpen={isFinishSheetOpen}
                 onOpenHistory={() => setIsHistoryOpen(true)}
                 onOpenPaymentHistory={() => setIsPaymentHistoryOpen(true)}
-                showFinishButton={isActiveConsultationToday}
+                onAbandonConsultation={handleAbandonConsultation}
+                showFinishButton={isActiveConsultationToday && currentConsultationStatus !== 'abandoned'}
                 consultationStatus={currentConsultationStatus}
             />
 
@@ -171,6 +183,7 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
                 consultations={history}
                 currentConsultationId={currentConsultationId}
                 onSelectConsultation={handleSwitchConsultation}
+                isSwitchingConsultation={isSwitchingConsultation}
                 onCreateConsultation={() => createConsultationMutation.mutate()}
                 showCreate={!hasAnyTodayConsultation}
             />
@@ -181,6 +194,40 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
                 onOpenChange={setIsPaymentHistoryOpen}
                 patientId={patientId}
             />
+
+            <UnsavedConsultationDialog
+                open={!!pendingConsultationSwitch}
+                isSaving={isSwitchingConsultation || saveMutation.isPending}
+                onSave={handleSaveAndSwitch}
+                onDiscard={handleDiscardAndSwitch}
+                onCancel={handleCancelSwitch}
+            />
+
+            <Dialog open={showAbandonPrompt} onOpenChange={setShowAbandonPrompt}>
+                <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                        <DialogTitle>Patient parti sans consultation ?</DialogTitle>
+                        <DialogDescription className="text-sm text-slate-500 mt-2">
+                            La consultation sera conservée comme brouillon abandonné et ne figurera pas sur le reçu final.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:justify-end">
+                        <Button variant="outline" onClick={() => setShowAbandonPrompt(false)}>
+                            Annuler
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            disabled={saveMutation.isPending}
+                            onClick={() => {
+                                setShowAbandonPrompt(false);
+                                saveMutation.mutate({ finish: false, abandon: true });
+                            }}
+                        >
+                            Confirmer l'abandon
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             {/* Unsaved Changes Confirmation Dialog */}
             <Dialog open={showUnsavedPrompt} onOpenChange={setShowUnsavedPrompt}>

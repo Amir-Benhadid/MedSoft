@@ -226,7 +226,7 @@ const MedicalReportDocument: React.FC = () => {
             const pioNum = parseFloat(eye.tension);
             const pachyNum = parseFloat(eye.pachymetry);
             if (!isNaN(pioNum) && !isNaN(pachyNum)) {
-                return (pioNum - (pachyNum - 545) / 50 * 2.5).toFixed(1);
+                return (pioNum - (pachyNum - 545) / 50 * 2.5).toFixed(0);
             }
         }
         return eye?.tension || '';

@@ -41,8 +41,8 @@ export default function PatientSelectionSection() {
     const handleStartConsultation = (patient: any) => {
         if (!patient) return;
 
-        const apt = appointments.find(a => a.patient_id === patient.id && a.state !== 'completed' && a.state !== 'paid');
-        const wait = waitlist.find(w => w.patient_id === patient.id && w.state !== 'completed' && w.state !== 'paid');
+        const apt = appointments.find(a => a.patient_id === patient.id && !['completed', 'paid', 'left'].includes(a.state));
+        const wait = waitlist.find(w => w.patient_id === patient.id && !['completed', 'paid', 'left'].includes(w.state));
 
         if (apt) {
             updateAppointment.mutate({ id: apt.id, updates: { state: 'in_consultation' } });
@@ -58,13 +58,13 @@ export default function PatientSelectionSection() {
     const handleStartRehabilitation = (patient: any) => {
         if (!patient) return;
 
-        const wait = waitlist.find(w => w.patient_id === patient.id && w.state !== 'completed' && w.state !== 'paid');
+        const wait = waitlist.find(w => w.patient_id === patient.id && !['completed', 'paid', 'left'].includes(w.state));
 
         if (wait) {
             updateWaitlist.mutate({ id: wait.id, state: 'in_rehabilitation' });
             setSelectedPatient(null);
         } else {
-            const apt = appointments.find(a => a.patient_id === patient.id && a.state !== 'completed' && a.state !== 'paid');
+            const apt = appointments.find(a => a.patient_id === patient.id && !['completed', 'paid', 'left'].includes(a.state));
             if (apt) {
                 updateAppointment.mutate({ id: apt.id, updates: { state: 'in_rehabilitation' } });
                 setSelectedPatient(null);

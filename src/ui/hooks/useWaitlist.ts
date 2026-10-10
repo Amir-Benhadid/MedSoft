@@ -15,7 +15,7 @@ import { orpcClient as orpc } from '@/ui/lib/orpc/client';
 export interface WaitlistEntry {
     id: string;
     patient_id: string;
-    state: 'waiting' | 'in_consultation' | 'in_rehabilitation' | 'completed' | 'paid' | 'creance';
+    state: 'waiting' | 'in_consultation' | 'in_rehabilitation' | 'completed' | 'paid' | 'creance' | 'left';
     arrived_at: string;
     needs_dilation: boolean;
     dilation_type?: string | null;
@@ -112,7 +112,7 @@ export function useUpdateWaitlistStatus() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: async ({ id, state }: { id: string; state: string }) => {
-            return await orpc.waitlist.updateStatus({ id, state });
+            return await orpc.waitlist.updateStatus({ id, state: state as WaitlistEntry['state'] });
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['waitlist'] });

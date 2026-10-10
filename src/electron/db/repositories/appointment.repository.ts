@@ -18,7 +18,7 @@ export interface Appointment {
     end_time: string;
     arrived_at?: string | null;
     title?: string;
-    state: 'booked' | 'present' | 'in_consultation' | 'in_rehabilitation' | 'completed' | 'paid' | 'creance';
+    state: 'booked' | 'present' | 'in_consultation' | 'in_rehabilitation' | 'completed' | 'paid' | 'creance' | 'left';
     type?: string;
     notes?: string;
     needs_dilation: boolean;

@@ -33,6 +33,24 @@ import {
 } from "@/ui/components/doctor/dashboard/types";
 import { DashboardSelect } from "@/ui/components/ui/dashboard-select";
 
+export const calculateCorrectedIop = (iop: string, pachymetry: string): string => {
+    const measured = parseFloat(iop || "0");
+    const pachy = parseFloat(pachymetry || "0");
+
+    if (measured <= 0 || pachy <= 0 || isNaN(measured) || isNaN(pachy)) return "";
+
+    return (measured - ((pachy - 545) / 50 * 2.5)).toFixed(0);
+};
+
+export const calculateMeasuredIop = (correctedIop: string, pachymetry: string): string => {
+    const corrected = parseFloat(correctedIop || "0");
+    const pachy = parseFloat(pachymetry || "0");
+
+    if (!correctedIop.trim() || pachy <= 0 || isNaN(corrected) || isNaN(pachy)) return "";
+
+    return (corrected + ((pachy - 545) / 50 * 2.5)).toFixed(0);
+};
+
 interface ClinicalDataSheetProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -59,6 +77,7 @@ export function ClinicalDataContent({ onCancel, onSuccess, patientId, patientNam
         // VA & Tonometry
         od_va: "", og_va: "",
         od_iop: "", og_iop: "",
+        od_iop_corrected: "", og_iop_corrected: "",
         od_pach: "", og_pach: ""
     };
 
@@ -98,6 +117,8 @@ export function ClinicalDataContent({ onCancel, onSuccess, patientId, patientNam
 
                 od_iop: right.tension || "",
                 og_iop: left.tension || "",
+                od_iop_corrected: right.corrected_iop || calculateCorrectedIop(right.tension || "", right.pachymetry || ""),
+                og_iop_corrected: left.corrected_iop || calculateCorrectedIop(left.tension || "", left.pachymetry || ""),
 
                 od_pach: right.pachymetry || "",
                 og_pach: left.pachymetry || ""
@@ -120,11 +141,11 @@ export function ClinicalDataContent({ onCancel, onSuccess, patientId, patientNam
             const payload = {
                 left_eye: {
                     objSph: formData.og_sph, objCyl: formData.og_cyl, objAxis: formData.og_axis, objAdd: formData.og_add,
-                    visualAcuityVL_SC: formData.og_va, tension: formData.og_iop, pachymetry: formData.og_pach
+                    visualAcuityVL_SC: formData.og_va, tension: formData.og_iop, corrected_iop: formData.og_iop_corrected, pachymetry: formData.og_pach
                 },
                 right_eye: {
                     objSph: formData.od_sph, objCyl: formData.od_cyl, objAxis: formData.od_axis, objAdd: formData.od_add,
-                    visualAcuityVL_SC: formData.od_va, tension: formData.od_iop, pachymetry: formData.od_pach
+                    visualAcuityVL_SC: formData.od_va, tension: formData.od_iop, corrected_iop: formData.od_iop_corrected, pachymetry: formData.od_pach
                 }
             };
 
@@ -200,6 +221,26 @@ export function ClinicalDataContent({ onCancel, onSuccess, patientId, patientNam
 
     const handleChange = (field: keyof typeof formData, value: string) => {
         setFormData(prev => ({ ...prev, [field]: value }));
+    };
+
+    const handleTonometryChange = (field: 'od_iop' | 'od_iop_corrected' | 'od_pach' | 'og_iop' | 'og_iop_corrected' | 'og_pach', value: string) => {
+        setFormData(prev => {
+            const next = { ...prev, [field]: value };
+
+            if (field === 'od_iop' || field === 'od_pach') {
+                next.od_iop_corrected = calculateCorrectedIop(next.od_iop, next.od_pach);
+            } else if (field === 'og_iop' || field === 'og_pach') {
+                next.og_iop_corrected = calculateCorrectedIop(next.og_iop, next.og_pach);
+            } else if (field === 'od_iop_corrected') {
+                const measured = calculateMeasuredIop(next.od_iop_corrected, next.od_pach);
+                if (measured) next.od_iop = measured;
+            } else {
+                const measured = calculateMeasuredIop(next.og_iop_corrected, next.og_pach);
+                if (measured) next.og_iop = measured;
+            }
+
+            return next;
+        });
     };
 
     const handlePrintCertificate = async () => {
@@ -289,27 +330,30 @@ export function ClinicalDataContent({ onCancel, onSuccess, patientId, patientNam
                 <div className="space-y-4">
                     <h3 className="font-semibold text-sm text-slate-900 border-b pb-1">Acuité & Tonométrie</h3>
 
-                    <div className="grid grid-cols-4 gap-4">
+                    <div className="grid grid-cols-5 gap-3">
                         <div className="col-span-1"></div>
                         <Label className="text-center text-xs text-muted-foreground">AV (SC)</Label>
                         <Label className="text-center text-xs text-muted-foreground">PIO (mmHg)</Label>
+                        <Label className="text-center text-xs text-muted-foreground">PIO corrigée</Label>
                         <Label className="text-center text-xs text-muted-foreground">Pachy (µm)</Label>
                     </div>
 
                     {/* OD */}
-                    <div className="grid grid-cols-4 gap-4 items-center">
+                    <div className="grid grid-cols-5 gap-3 items-center">
                         <Label className="text-right text-xs bg-blue-50 px-2 py-1 rounded text-blue-700 font-bold">OD</Label>
                         <DashboardSelect placeholder="-" value={formData.od_va} onChange={v => handleChange('od_va', v)} options={VISUAL_ACUITY_OPTIONS_DISTANCE_SC} />
-                        <DashboardSelect placeholder="-" value={formData.od_iop} onChange={v => handleChange('od_iop', v)} options={TENSION_VALUES} />
-                        <DashboardSelect placeholder="-" value={formData.od_pach} onChange={v => handleChange('od_pach', v)} options={PACHYMETRY_VALUES} className="h-8" />
+                        <DashboardSelect placeholder="-" value={formData.od_iop} onChange={v => handleTonometryChange('od_iop', v)} options={TENSION_VALUES} />
+                        <Input aria-label="PIO corrigée OD" type="number" inputMode="decimal" placeholder="-" value={formData.od_iop_corrected} onChange={e => handleTonometryChange('od_iop_corrected', e.target.value)} className="h-8 px-1 text-center text-xs" />
+                        <DashboardSelect placeholder="-" value={formData.od_pach} onChange={v => handleTonometryChange('od_pach', v)} options={PACHYMETRY_VALUES} className="h-8" />
                     </div>
 
                     {/* OG */}
-                    <div className="grid grid-cols-4 gap-4 items-center">
+                    <div className="grid grid-cols-5 gap-3 items-center">
                         <Label className="text-right text-xs bg-cyan-50 px-2 py-1 rounded text-cyan-700 font-bold">OG</Label>
                         <DashboardSelect placeholder="-" value={formData.og_va} onChange={v => handleChange('og_va', v)} options={VISUAL_ACUITY_OPTIONS_DISTANCE_SC} />
-                        <DashboardSelect placeholder="-" value={formData.og_iop} onChange={v => handleChange('og_iop', v)} options={TENSION_VALUES} />
-                        <DashboardSelect placeholder="-" value={formData.og_pach} onChange={v => handleChange('og_pach', v)} options={PACHYMETRY_VALUES} className="h-8" />
+                        <DashboardSelect placeholder="-" value={formData.og_iop} onChange={v => handleTonometryChange('og_iop', v)} options={TENSION_VALUES} />
+                        <Input aria-label="PIO corrigée OG" type="number" inputMode="decimal" placeholder="-" value={formData.og_iop_corrected} onChange={e => handleTonometryChange('og_iop_corrected', e.target.value)} className="h-8 px-1 text-center text-xs" />
+                        <DashboardSelect placeholder="-" value={formData.og_pach} onChange={v => handleTonometryChange('og_pach', v)} options={PACHYMETRY_VALUES} className="h-8" />
                     </div>
                 </div>
             </div>
