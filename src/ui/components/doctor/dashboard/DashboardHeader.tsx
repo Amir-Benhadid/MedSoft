@@ -15,6 +15,7 @@ import {
 import { Input } from "@/ui/components/ui/input";
 import { formatPatientName } from "@/shared/formatters";
 import { useConsultationStore } from "@/ui/store/consultationStore";
+import type { AutosaveStatus } from '@/ui/hooks/useConsultationAutosave';
 
 interface DashboardHeaderProps {
     patient: any;
@@ -28,6 +29,7 @@ interface DashboardHeaderProps {
     onAbandonConsultation?: () => void;
     showFinishButton?: boolean;
     consultationStatus?: 'pending' | 'completed' | 'abandoned';
+    autosaveStatus?: AutosaveStatus;
 }
 
 export const DashboardHeader = memo(function DashboardHeader({
@@ -41,15 +43,15 @@ export const DashboardHeader = memo(function DashboardHeader({
     onOpenPaymentHistory,
     onAbandonConsultation,
     showFinishButton = true,
-    consultationStatus
+    consultationStatus,
+    autosaveStatus
 }: DashboardHeaderProps) {
-    if (!patient) return null;
-
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const pinDialog = usePinDialog(() => {
         setIsSettingsOpen(true);
     });
     const isDirty = useConsultationStore(state => state.isDirty);
+    if (!patient) return null;
 
     return (
         <>
@@ -138,11 +140,17 @@ export const DashboardHeader = memo(function DashboardHeader({
                     </Button>
 
                     {consultationStatus !== 'abandoned' && (
+                        <span role="status" aria-live="polite" className={autosaveStatus === 'error' ? 'text-xs text-red-700' : 'text-xs text-slate-500'}>
+                            {saveMutation.isPending ? 'Enregistrement…' : autosaveStatus === 'error' && isDirty ? 'Échec de la sauvegarde — réessayez' : isDirty ? 'Modifications en attente…' : autosaveStatus === 'saved' ? 'Enregistré' : ''}
+                        </span>
+                    )}
+                    {consultationStatus !== 'abandoned' && (
                         <Button
                             size="sm"
                             variant="outline"
                             className="gap-2"
                             onClick={() => saveMutation.mutate({ finish: false })}
+                            disabled={saveMutation.isPending}
                         >
                             {saveMutation.isPending && !isFinishSheetOpen ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                             Sauvegarder

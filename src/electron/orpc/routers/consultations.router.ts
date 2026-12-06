@@ -11,7 +11,6 @@ import { z } from 'zod';
 import { ConsultationRepository } from '../../db/repositories/consultation.repository.js';
 import { CreateConsultationSchema } from '../../db/schemas/consultation.schema.js';
 import { broadcastChange } from '../../lib/broadcast.js';
-import { getLocalISOString } from '../../lib/time.js';
 
 export const consultationsRouter = os.router({
     /**
@@ -56,8 +55,12 @@ export const consultationsRouter = os.router({
         .handler(async ({ input }) => {
             const repo = new ConsultationRepository();
             const result = repo.create(input);
+            if (!result) throw new Error('Échec de la création de la consultation.');
             if (result) {
                 broadcastChange('consultations', result.id);
+                broadcastChange('appointments');
+                broadcastChange('waitlist');
+                if (input.payment) broadcastChange('invoices');
             }
             return result;
         }),
@@ -78,39 +81,6 @@ export const consultationsRouter = os.router({
         )
         .handler(async ({ input }) => {
             const repo = new ConsultationRepository();
-
-            // Critical: If finishing consultation, also mark Appointment/Waitlist as completed
-            if (input.updates.status === 'completed') {
-                const consultation = repo.findById(input.id);
-                if (consultation && !consultation.exclude_from_stats) {
-                    const AppointmentRepository = (await import('../../db/repositories/appointment.repository.js')).AppointmentRepository;
-                    const WaitlistRepository = (await import('../../db/repositories/waitlist.repository.js')).WaitlistRepository;
-                    const appointmentRepo = new AppointmentRepository();
-                    const waitlistRepo = new WaitlistRepository();
-
-                    // Find active appointment or waitlist entry for this patient today (or recent)
-                    // We assume the consultation is linked to today's activity.
-                    const today = getLocalISOString().split('T')[0]; // Simple YYYY-MM-DD
-
-                    // Try to find active appointment
-                    const appointments = appointmentRepo.findAllInDateRange(today, `${today}T23:59:59`);
-                    const activeAppt = appointments.find(a => a.patient_id === consultation.patient_id && a.state !== 'completed' && a.state !== 'paid');
-
-                    if (activeAppt) {
-                        appointmentRepo.update(activeAppt.id, { state: 'completed' });
-                        broadcastChange('appointments');
-                    } else {
-                        // Try waitlist
-                        const waitlist = waitlistRepo.findAllInDateRange(today, `${today}T23:59:59`);
-                        const activeEntry = waitlist.find(w => w.patient_id === consultation.patient_id && w.state !== 'completed' && w.state !== 'paid');
-
-                        if (activeEntry) {
-                            waitlistRepo.updateStatus(activeEntry.id, 'completed');
-                            broadcastChange('waitlist');
-                        }
-                    }
-                }
-            }
 
             // --- AUDIT LOGGING ---
             const currentData = repo.findById(input.id);
@@ -137,9 +107,10 @@ export const consultationsRouter = os.router({
             // ---------------------
 
             const success = repo.update(input.id, input.updates);
+            if (!success) throw new Error('Échec de la sauvegarde de la consultation.');
             if (success) {
                 broadcastChange('consultations', input.id);
-                if (input.updates.status === 'abandoned') {
+                if (input.updates.status === 'abandoned' || input.updates.status === 'completed') {
                     broadcastChange('appointments');
                     broadcastChange('waitlist');
                 }

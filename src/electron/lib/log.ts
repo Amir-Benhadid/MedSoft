@@ -1,4 +1,7 @@
+import { createDiagnosticWriter } from './diagnostics.js';
+
 type Context = Record<string, string | number | boolean | undefined>;
+let diagnosticWriter: ReturnType<typeof createDiagnosticWriter> | undefined;
 
 const useColor = (Boolean(process.stdout.isTTY) || process.env.MEDSOFT_LOG_COLOR === '1') && !process.env.NO_COLOR;
 const isDebug = process.env.MEDSOFT_LOG_LEVEL === 'debug';
@@ -11,6 +14,7 @@ function formatContext(context: Context) {
 }
 
 function write(status: number, event: string, startedAt?: number, context: Context = {}) {
+    diagnosticWriter?.(status, event, startedAt === undefined ? undefined : Math.round(performance.now() - startedAt), context);
 	const color = status >= 500 ? '\x1b[31m' : status >= 400 ? '\x1b[33m' : '\x1b[36m';
 	const prefix = `→ [${status}]`;
 	const elapsed = startedAt === undefined ? '' : ` ${Math.round(performance.now() - startedAt)}ms`;
@@ -21,6 +25,9 @@ function write(status: number, event: string, startedAt?: number, context: Conte
 }
 
 export const log = {
+    configureFileLogging(directory: string, metadata: { appVersion: string; platform: string }) {
+        diagnosticWriter = createDiagnosticWriter(directory, metadata);
+    },
 	info(event: string, context?: Context) {
 		write(200, event, undefined, context);
 	},

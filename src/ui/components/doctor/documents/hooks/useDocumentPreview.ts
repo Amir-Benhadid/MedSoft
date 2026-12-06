@@ -57,7 +57,9 @@ export function useDocumentPreview({ activeDocTab }: UseDocumentPreviewOptions) 
             startDate: new Date(),
             endDate: new Date(),
             reason: '',
-            exitAuthorized: true
+            exitAuthorized: true,
+            isProlongation: false,
+            isReprise: false,
         },
         [initialDocumentsData]
     );

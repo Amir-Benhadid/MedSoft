@@ -6,7 +6,8 @@
  * and integrates with patient and dilation data.
  */
 
-import { getDatabase } from '../database.js';
+import { getDatabase, getConfig } from '../database.js';
+import { assertSchedulingCompletion } from '../visit-workflow.js';
 import { randomUUID } from 'crypto';
 import { getLocalISOString } from '../../lib/time.js';
 import { toTitleCase } from '../../lib/formatters.js';
@@ -190,6 +191,9 @@ export class AppointmentRepository {
      */
     update(id: string, updates: Partial<Appointment>): Appointment | null {
         const transaction = this.db.transaction(() => {
+            if (getConfig().appMode !== 'secretary') {
+                assertSchedulingCompletion(this.db, 'appointment', id, updates.state);
+            }
             const appointmentUpdates: any = { ...updates };
             delete appointmentUpdates.needs_dilation;
             delete appointmentUpdates.dilation_status;

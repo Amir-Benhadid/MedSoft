@@ -84,7 +84,13 @@ const DocumentsContainer: React.FC<DocumentsContainerProps> = ({ allowedTabs }) 
         notes: ''
     }), [prescriptions]);
 
-    const absenceData = useMemo(() => initialDocumentsData.absenceData || { date: new Date(), reason: '' }, [initialDocumentsData]);
+    const absenceData = useMemo(() => {
+        const data = initialDocumentsData.absenceData;
+        return {
+            date: data?.date instanceof Date ? data.date : data?.date ? new Date(data.date) : new Date(),
+            reason: data?.reason || '',
+        };
+    }, [initialDocumentsData]);
     const setAbsenceData = useCallback((updater: any) => {
         const currentUnifiedState = documentOverrides.unifiedDocumentsState || {};
         const currentAbsenceData = currentUnifiedState.absenceData || { date: new Date(), reason: '' };
@@ -95,7 +101,17 @@ const DocumentsContainer: React.FC<DocumentsContainerProps> = ({ allowedTabs }) 
         });
     }, [documentOverrides.unifiedDocumentsState, setDocumentOverride]);
 
-    const workStopData = useMemo(() => initialDocumentsData.workStopData || { startDate: new Date(), endDate: new Date(), reason: '', exitAuthorized: true }, [initialDocumentsData]);
+    const workStopData = useMemo(() => {
+        const data = initialDocumentsData.workStopData;
+        return {
+            startDate: data?.startDate instanceof Date ? data.startDate : data?.startDate ? new Date(data.startDate) : new Date(),
+            endDate: data?.endDate instanceof Date ? data.endDate : data?.endDate ? new Date(data.endDate) : new Date(),
+            reason: '',
+            exitAuthorized: data?.exitAuthorized ?? true,
+            isProlongation: data?.isProlongation ?? false,
+            isReprise: data?.isReprise ?? false,
+        };
+    }, [initialDocumentsData]);
     const setWorkStopData = useCallback((updater: any) => {
         const currentUnifiedState = documentOverrides.unifiedDocumentsState || {};
         const currentWorkStopData = currentUnifiedState.workStopData || { startDate: new Date(), endDate: new Date(), reason: '', exitAuthorized: true };

@@ -130,11 +130,11 @@ export const generateReportPDF = async (
 
 	// Antécédents and custom title data
 	const generalHistory = DocumentUtils.formatFieldDisplay(
-		reportData?.generalMedicalHistory ||
+		reportData?.generalMedicalHistory ??
 		detailedClinicalExam?.generalMedicalHistory
 	);
 	const ophthalmologicalHistory = DocumentUtils.formatFieldDisplay(
-		reportData?.ophthalmologicalHistory ||
+		reportData?.ophthalmologicalHistory ??
 		detailedClinicalExam?.ophthalmologicalHistory
 	);
 	const customTitleValue = DocumentUtils.formatFieldDisplay(reportData?.customTitle);
@@ -212,10 +212,10 @@ export const generateReportPDF = async (
 	// Acuité visuelle sans correction with inline OD/OG - conditional
 	if (printControlFlags?.includeVisualAcuityWithoutCorrection !== false) {
 		const avscOD = DocumentUtils.formatFieldDisplay(
-			reportData?.printVisualAcuityVL_SC_OD || reportData?.visualAcuityVL_SC_OD || rightEye?.visualAcuityVL_SC || rightEye?.visualAcuity
+			reportData?.printVisualAcuityVL_SC_OD ?? reportData?.visualAcuityVL_SC_OD ?? rightEye?.visualAcuityVL_SC ?? rightEye?.visualAcuity
 		);
 		const avscOG = DocumentUtils.formatFieldDisplay(
-			reportData?.printVisualAcuityVL_SC_OG || reportData?.visualAcuityVL_SC_OG || leftEye?.visualAcuityVL_SC || leftEye?.visualAcuity
+			reportData?.printVisualAcuityVL_SC_OG ?? reportData?.visualAcuityVL_SC_OG ?? leftEye?.visualAcuityVL_SC ?? leftEye?.visualAcuity
 		);
 
 		// Only show section if at least one eye has data
@@ -264,10 +264,10 @@ export const generateReportPDF = async (
 	// Acuité visuelle sans correction PRÈS - conditional
 	if (printControlFlags?.includeVisualAcuityWithoutCorrection !== false) {
 		const avscOD = DocumentUtils.formatFieldDisplay(
-			reportData?.printVisualAcuityVP_SC_OD || reportData?.visualAcuityVP_SC_OD || rightEye?.visualAcuityVP_SC
+			reportData?.printVisualAcuityVP_SC_OD ?? reportData?.visualAcuityVP_SC_OD ?? rightEye?.visualAcuityVP_SC
 		);
 		const avscOG = DocumentUtils.formatFieldDisplay(
-			reportData?.printVisualAcuityVP_SC_OG || reportData?.visualAcuityVP_SC_OG || leftEye?.visualAcuityVP_SC
+			reportData?.printVisualAcuityVP_SC_OG ?? reportData?.visualAcuityVP_SC_OG ?? leftEye?.visualAcuityVP_SC
 		);
 
 		if (!DocumentUtils.isEmptyField(avscOD) || !DocumentUtils.isEmptyField(avscOG)) {
@@ -302,10 +302,10 @@ export const generateReportPDF = async (
 	// Acuité visuelle avec correction with inline OD/OG - conditional
 	if (printControlFlags?.includeVisualAcuityWithCorrection !== false) {
 		const avacOD = DocumentUtils.formatFieldDisplay(
-			reportData?.printVisualAcuityVL_AC_OD || reportData?.visualAcuityVL_AC_OD || rightEye?.visualAcuityVL_AC
+			reportData?.printVisualAcuityVL_AC_OD ?? reportData?.visualAcuityVL_AC_OD ?? rightEye?.visualAcuityVL_AC
 		);
 		const avacOG = DocumentUtils.formatFieldDisplay(
-			reportData?.printVisualAcuityVL_AC_OG || reportData?.visualAcuityVL_AC_OG || leftEye?.visualAcuityVL_AC
+			reportData?.printVisualAcuityVL_AC_OG ?? reportData?.visualAcuityVL_AC_OG ?? leftEye?.visualAcuityVL_AC
 		);
 
 		// Only show section if at least one eye has data
@@ -354,10 +354,10 @@ export const generateReportPDF = async (
 	// Acuité visuelle avec correction PRÈS - conditional
 	if (printControlFlags?.includeVisualAcuityWithCorrection !== false) {
 		const avacOD = DocumentUtils.formatFieldDisplay(
-			reportData?.printVisualAcuityVP_AC_OD || reportData?.visualAcuityVP_AC_OD || rightEye?.visualAcuityVP_AC
+			reportData?.printVisualAcuityVP_AC_OD ?? reportData?.visualAcuityVP_AC_OD ?? rightEye?.visualAcuityVP_AC
 		);
 		const avacOG = DocumentUtils.formatFieldDisplay(
-			reportData?.printVisualAcuityVP_AC_OG || reportData?.visualAcuityVP_AC_OG || leftEye?.visualAcuityVP_AC
+			reportData?.printVisualAcuityVP_AC_OG ?? reportData?.visualAcuityVP_AC_OG ?? leftEye?.visualAcuityVP_AC
 		);
 
 		if (!DocumentUtils.isEmptyField(avacOD) || !DocumentUtils.isEmptyField(avacOG)) {
@@ -445,8 +445,8 @@ export const generateReportPDF = async (
 			return '';
 		};
 
-		const pioCorrigeeOD = DocumentUtils.formatFieldDisplay(reportData?.tonometryOD || getCorrectedIOP('right'));
-		const pioCorrigeeOG = DocumentUtils.formatFieldDisplay(reportData?.tonometryOG || getCorrectedIOP('left'));
+		const pioCorrigeeOD = DocumentUtils.formatFieldDisplay(reportData?.tonometryOD ?? getCorrectedIOP('right'));
+		const pioCorrigeeOG = DocumentUtils.formatFieldDisplay(reportData?.tonometryOG ?? getCorrectedIOP('left'));
 
 		// Only show section if at least one eye has tonometry data
 		if (!DocumentUtils.isEmptyField(pioCorrigeeOD) || !DocumentUtils.isEmptyField(pioCorrigeeOG)) {
@@ -513,7 +513,7 @@ export const generateReportPDF = async (
 	}
 
 	// FO (Fond d'œil) - only show if not empty
-	const fondOeilValue = DocumentUtils.formatFieldDisplay(reportData?.fondOeil || detailedClinicalExam?.fundus?.fundus_exam);
+	const fondOeilValue = DocumentUtils.formatFieldDisplay(reportData?.fondOeil ?? detailedClinicalExam?.fundus?.fundus_exam);
 	if (!DocumentUtils.isEmptyField(fondOeilValue)) {
 		const fondOeil = `F.O : ${fondOeilValue}`;
 		const fondOeilLines = DocumentUtils.splitTextIntoLinesOptimized(
@@ -534,7 +534,7 @@ export const generateReportPDF = async (
 
 
 	// Conclusion - only show if not empty
-	const conclusionValue = DocumentUtils.formatFieldDisplay(reportData?.conclusion || detailedClinicalExam?.diagnosis);
+	const conclusionValue = DocumentUtils.formatFieldDisplay(reportData?.conclusion ?? detailedClinicalExam?.diagnosis);
 	if (!DocumentUtils.isEmptyField(conclusionValue)) {
 		const conclusion = `Conclusion : ${conclusionValue}`;
 		const conclusionLines = DocumentUtils.splitTextIntoLinesOptimized(
@@ -686,6 +686,7 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 							<Label className="text-[10px] font-semibold text-indigo-600 uppercase tracking-tight w-12 shrink-0">gén</Label>
 							<Textarea
 								value={DocumentUtils.formatFieldDisplay(reportData.generalMedicalHistory || '')}
+								aria-label="Compte rendu : antécédents généraux"
 								onChange={handleReportDataChange('generalMedicalHistory')}
 								rows={1}
 								className="flex-1 min-h-[32px] bg-white border-indigo-200/60 focus:border-indigo-400 focus:ring-indigo-400 text-sm shadow-sm"
@@ -696,6 +697,7 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 							<Label className="text-[10px] font-semibold text-indigo-600 uppercase tracking-tight w-12 shrink-0">oph</Label>
 							<Textarea
 								value={DocumentUtils.formatFieldDisplay(reportData.ophthalmologicalHistory || '')}
+								aria-label="Compte rendu : antécédents ophtalmologiques"
 								onChange={handleReportDataChange('ophthalmologicalHistory')}
 								rows={1}
 								className="flex-1 min-h-[32px] bg-white border-indigo-200/60 focus:border-indigo-400 focus:ring-indigo-400 text-sm shadow-sm"
@@ -712,6 +714,7 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 					<div className="flex-1 min-w-0">
 						<Textarea
 							value={reportData.inspection || ''}
+							aria-label="Compte rendu : inspection"
 							onChange={handleReportDataChange('inspection')}
 							rows={1}
 							className="min-h-[32px] bg-white border-slate-200 focus:border-slate-400 focus:ring-slate-400 text-sm shadow-sm"
@@ -733,16 +736,18 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 										<div className="flex items-center gap-2">
 											<Label className="text-[10px] font-semibold text-emerald-700 uppercase tracking-tight w-8 shrink-0">OD</Label>
 											<Input
-												value={reportData.printVisualAcuityVL_SC_OD || rightEyeData?.visualAcuityVL_SC || ''}
+												value={reportData.printVisualAcuityVL_SC_OD ?? reportData.visualAcuityVL_SC_OD ?? rightEyeData?.visualAcuityVL_SC ?? rightEyeData?.visualAcuity ?? ''}
 												onChange={handleReportDataChange('printVisualAcuityVL_SC_OD')}
+												aria-label="Compte rendu : acuité sans correction OD"
 												className="h-7 text-sm font-semibold bg-white border-emerald-200 focus:border-emerald-400 focus:ring-emerald-400 shadow-sm"
 											/>
 										</div>
 										<div className="flex items-center gap-2">
 											<Label className="text-[10px] font-semibold text-blue-700 uppercase tracking-tight w-8 shrink-0">OG</Label>
 											<Input
-												value={reportData.printVisualAcuityVL_SC_OG || leftEyeData?.visualAcuityVL_SC || ''}
+												value={reportData.printVisualAcuityVL_SC_OG ?? reportData.visualAcuityVL_SC_OG ?? leftEyeData?.visualAcuityVL_SC ?? leftEyeData?.visualAcuity ?? ''}
 												onChange={handleReportDataChange('printVisualAcuityVL_SC_OG')}
+												aria-label="Compte rendu : acuité sans correction OG"
 												className="h-7 text-sm font-semibold bg-white border-blue-200 focus:border-blue-400 focus:ring-blue-400 shadow-sm"
 											/>
 										</div>
@@ -762,16 +767,18 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 										<div className="flex items-center gap-2">
 											<Label className="text-[10px] font-semibold text-emerald-700 uppercase tracking-tight w-8 shrink-0">OD</Label>
 											<Input
-												value={reportData.printVisualAcuityVL_AC_OD || rightEyeData?.visualAcuityVL_AC || ''}
+												value={reportData.printVisualAcuityVL_AC_OD ?? reportData.visualAcuityVL_AC_OD ?? rightEyeData?.visualAcuityVL_AC ?? ''}
 												onChange={handleReportDataChange('printVisualAcuityVL_AC_OD')}
+												aria-label="Compte rendu : acuité avec correction OD"
 												className="h-7 text-sm font-semibold bg-white border-emerald-200 focus:border-emerald-400 focus:ring-emerald-400 shadow-sm"
 											/>
 										</div>
 										<div className="flex items-center gap-2">
 											<Label className="text-[10px] font-semibold text-blue-700 uppercase tracking-tight w-8 shrink-0">OG</Label>
 											<Input
-												value={reportData.printVisualAcuityVL_AC_OG || leftEyeData?.visualAcuityVL_AC || ''}
+												value={reportData.printVisualAcuityVL_AC_OG ?? reportData.visualAcuityVL_AC_OG ?? leftEyeData?.visualAcuityVL_AC ?? ''}
 												onChange={handleReportDataChange('printVisualAcuityVL_AC_OG')}
+												aria-label="Compte rendu : acuité avec correction OG"
 												className="h-7 text-sm font-semibold bg-white border-blue-200 focus:border-blue-400 focus:ring-blue-400 shadow-sm"
 											/>
 										</div>
@@ -821,16 +828,18 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 								<div className="flex items-center gap-2">
 									<Label className="text-[10px] font-semibold text-teal-700 uppercase tracking-tight w-8 shrink-0">OD</Label>
 									<Input
-										value={reportData.tonometryOD || getCorrectedIOP('right')}
+										value={reportData.tonometryOD ?? getCorrectedIOP('right')}
 										onChange={handleReportDataChange('tonometryOD')}
+										aria-label="Compte rendu : tonométrie OD"
 										className="h-7 text-sm font-semibold bg-white border-teal-200/60 focus:border-teal-400 focus:ring-teal-400 shadow-sm"
 									/>
 								</div>
 								<div className="flex items-center gap-2">
 									<Label className="text-[10px] font-semibold text-teal-700 uppercase tracking-tight w-8 shrink-0">OG</Label>
 									<Input
-										value={reportData.tonometryOG || getCorrectedIOP('left')}
+										value={reportData.tonometryOG ?? getCorrectedIOP('left')}
 										onChange={handleReportDataChange('tonometryOG')}
+										aria-label="Compte rendu : tonométrie OG"
 										className="h-7 text-sm font-semibold bg-white border-teal-200/60 focus:border-teal-400 focus:ring-teal-400 shadow-sm"
 									/>
 								</div>
@@ -848,6 +857,7 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 						<Textarea
 							value={reportData.segmentAnterieur || ''}
 							onChange={handleReportDataChange('segmentAnterieur')}
+							aria-label="Compte rendu : segment antérieur"
 							rows={1}
 							className="min-h-[32px] bg-white border-blue-200/60 focus:border-blue-400 focus:ring-blue-400 text-sm shadow-sm"
 						/>
@@ -863,6 +873,7 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 						<Textarea
 							value={reportData.fondOeil || ''}
 							onChange={handleReportDataChange('fondOeil')}
+							aria-label="Compte rendu : fond d’œil"
 							rows={1}
 							className="min-h-[32px] bg-white border-purple-200/60 focus:border-purple-400 focus:ring-purple-400 text-sm shadow-sm"
 						/>
@@ -878,6 +889,7 @@ const ReportDocument: React.FC<ReportDocumentProps> = () => {
 						<Textarea
 							value={reportData.conclusion || ''}
 							onChange={handleReportDataChange('conclusion')}
+							aria-label="Compte rendu : conclusion"
 							rows={2}
 							className="min-h-[50px] bg-white border-emerald-200/60 focus:border-emerald-400 focus:ring-emerald-400 text-sm shadow-sm"
 						/>

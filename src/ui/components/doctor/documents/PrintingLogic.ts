@@ -16,6 +16,8 @@ import { DocumentUtils } from './DocumentUtils';
 import {
 	DetailedClinicalExamData,
 	EyeData,
+	ContactLensesPrintData,
+	GlassesPrintData,
 	PrescriptionData,
 	TonometrieData,
 } from './types';
@@ -83,7 +85,7 @@ interface WorkStopData {
 }
 
 interface ReportData {
-	conclusion: string;
+	conclusion?: string;
 	antecedents?: string;
 	inspection?: string;
 	segmentAnterieur?: string;
@@ -106,34 +108,7 @@ interface PrintControlFlags {
 }
 
 interface PrintDataOverrides {
-	glasses?: {
-		rightEye: {
-			sph: string;
-			cyl: string;
-			axis: string;
-			add: string;
-			visualAcuityVL_AC: string;
-			glassType: string;
-			nearSph: string;
-			nearCyl: string;
-			nearAxis: string;
-			emptyEyeOption?: 'plan' | 'conserver';
-			emptyNearEyeOption?: 'plan' | 'conserver';
-		};
-		leftEye: {
-			sph: string;
-			cyl: string;
-			axis: string;
-			add: string;
-			visualAcuityVL_AC: string;
-			glassType: string;
-			nearSph: string;
-			nearCyl: string;
-			nearAxis: string;
-			emptyEyeOption?: 'plan' | 'conserver';
-			emptyNearEyeOption?: 'plan' | 'conserver';
-		};
-	};
+	glasses?: GlassesPrintData;
 	certificatAcuite?: {
 		rightEye: {
 			visualAcuityVL_SC: string;
@@ -152,34 +127,7 @@ interface PrintDataOverrides {
 		visualAcuityVL_AC_OD: string;
 		visualAcuityVL_AC_OG: string;
 	};
-	contacts?: {
-		rightEye: {
-			contactLensType: string;
-			lensBrand: string;
-			lensType: string;
-			sph: string;
-			cyl: string;
-			axis: string;
-			add: string;
-			axis_k: string;
-			diam: string;
-			k1: string;
-			k2: string;
-		};
-		leftEye: {
-			contactLensType: string;
-			lensBrand: string;
-			lensType: string;
-			sph: string;
-			cyl: string;
-			axis: string;
-			add: string;
-			axis_k: string;
-			diam: string;
-			k1: string;
-			k2: string;
-		};
-	};
+	contacts?: ContactLensesPrintData;
 	divers?: {
 		certificateContent: string;
 		certificateTitle: string;

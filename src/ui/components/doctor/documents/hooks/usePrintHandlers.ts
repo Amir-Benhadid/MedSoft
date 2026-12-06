@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { formatNumberWithSign } from '@/shared/formatters';
 import genericRecords from '../medical_records_structured.json';
 import { normalizeBilanFields } from './useDocumentsState';
+import type { ContactLensesPrintData, GlassesPrintData } from '../types';
 
 export const usePrintHandlers = ({
     activeDocTab,
@@ -64,6 +65,74 @@ export const usePrintHandlers = ({
         const bilanFieldsSource = overrides.unifiedDocumentsState?.bilanFields ?? overrides.bilan;
         const bilanFields = normalizeBilanFields(bilanFieldsSource);
 
+        const glassesSource = overrides.glasses ?? overrides.unifiedDocumentsState?.printStates?.printGlassesData;
+        const calculateNear = (sph: string | undefined, add: string | undefined) => {
+            const s = parseFloat(String(sph || '').replace(',', '.')) || 0;
+            const a = parseFloat(String(add || '').replace(',', '.')) || 0;
+            if (!sph && !add) return '';
+            return formatNumberWithSign(s + a) || (s + a).toFixed(2);
+        };
+        const glassesData: GlassesPrintData = {
+            rightEye: {
+                sph: glassesSource?.rightEye?.sph ?? state.rightEye.sph ?? '',
+                cyl: glassesSource?.rightEye?.cyl ?? state.rightEye.cyl ?? '',
+                axis: glassesSource?.rightEye?.axis ?? state.rightEye.axis ?? '',
+                add: glassesSource?.rightEye?.add ?? state.rightEye.add ?? '',
+                glassType: glassesSource?.rightEye?.glassType ?? state.rightEye.glassType ?? '',
+                nearSph: glassesSource?.rightEye?.nearSph ?? calculateNear(state.rightEye.sph, state.rightEye.add),
+                nearCyl: glassesSource?.rightEye?.nearCyl ?? state.rightEye.cyl ?? '',
+                nearAxis: glassesSource?.rightEye?.nearAxis ?? state.rightEye.axis ?? '',
+                emptyEyeOption: glassesSource?.rightEye?.emptyEyeOption ?? 'plan',
+                emptyNearEyeOption: glassesSource?.rightEye?.emptyNearEyeOption ?? 'plan',
+            },
+            leftEye: {
+                sph: glassesSource?.leftEye?.sph ?? state.leftEye.sph ?? '',
+                cyl: glassesSource?.leftEye?.cyl ?? state.leftEye.cyl ?? '',
+                axis: glassesSource?.leftEye?.axis ?? state.leftEye.axis ?? '',
+                add: glassesSource?.leftEye?.add ?? state.leftEye.add ?? '',
+                glassType: glassesSource?.leftEye?.glassType ?? state.leftEye.glassType ?? '',
+                nearSph: glassesSource?.leftEye?.nearSph ?? calculateNear(state.leftEye.sph, state.leftEye.add),
+                nearCyl: glassesSource?.leftEye?.nearCyl ?? state.leftEye.cyl ?? '',
+                nearAxis: glassesSource?.leftEye?.nearAxis ?? state.leftEye.axis ?? '',
+                emptyEyeOption: glassesSource?.leftEye?.emptyEyeOption ?? 'plan',
+                emptyNearEyeOption: glassesSource?.leftEye?.emptyNearEyeOption ?? 'plan',
+            },
+        };
+        const visualAcuitySource = overrides.visualAcuity ?? overrides.unifiedDocumentsState?.printStates?.printVisualAcuityData;
+        const visualAcuityData = {
+            visualAcuityVL_SC_OD: visualAcuitySource?.visualAcuityVL_SC_OD ?? state.rightEye.visualAcuityVL_SC ?? state.rightEye.visualAcuity ?? '',
+            visualAcuityVL_SC_OG: visualAcuitySource?.visualAcuityVL_SC_OG ?? state.leftEye.visualAcuityVL_SC ?? state.leftEye.visualAcuity ?? '',
+            visualAcuityVL_AC_OD: visualAcuitySource?.visualAcuityVL_AC_OD ?? state.rightEye.visualAcuityVL_AC ?? '',
+            visualAcuityVL_AC_OG: visualAcuitySource?.visualAcuityVL_AC_OG ?? state.leftEye.visualAcuityVL_AC ?? '',
+        };
+        const contactsSource = overrides.contacts ?? overrides.unifiedDocumentsState?.printStates?.printContactLensesData;
+        const contactsData: ContactLensesPrintData = {
+            rightEye: {
+                sph: contactsSource?.rightEye?.sph ?? state.rightEye.sph ?? '',
+                cyl: contactsSource?.rightEye?.cyl ?? state.rightEye.cyl ?? '',
+                axis: contactsSource?.rightEye?.axis ?? state.rightEye.axis ?? '',
+                diam: contactsSource?.rightEye?.diam ?? state.rightEye.diam ?? '',
+                axis_k: contactsSource?.rightEye?.axis_k ?? state.rightEye.axis_k ?? '',
+                k1: contactsSource?.rightEye?.k1 ?? state.rightEye.k1 ?? '',
+                k2: contactsSource?.rightEye?.k2 ?? state.rightEye.k2 ?? '',
+                contactLensType: contactsSource?.rightEye?.contactLensType ?? state.rightEye.contactLensType ?? 'Sphérique',
+                lensBrand: contactsSource?.rightEye?.lensBrand ?? state.rightEye.lensBrand ?? '',
+                lensType: contactsSource?.rightEye?.lensType ?? state.rightEye.lensType ?? '',
+            },
+            leftEye: {
+                sph: contactsSource?.leftEye?.sph ?? state.leftEye.sph ?? '',
+                cyl: contactsSource?.leftEye?.cyl ?? state.leftEye.cyl ?? '',
+                axis: contactsSource?.leftEye?.axis ?? state.leftEye.axis ?? '',
+                diam: contactsSource?.leftEye?.diam ?? state.leftEye.diam ?? '',
+                axis_k: contactsSource?.leftEye?.axis_k ?? state.leftEye.axis_k ?? '',
+                k1: contactsSource?.leftEye?.k1 ?? state.leftEye.k1 ?? '',
+                k2: contactsSource?.leftEye?.k2 ?? state.leftEye.k2 ?? '',
+                contactLensType: contactsSource?.leftEye?.contactLensType ?? state.leftEye.contactLensType ?? 'Sphérique',
+                lensBrand: contactsSource?.leftEye?.lensBrand ?? state.leftEye.lensBrand ?? '',
+                lensType: contactsSource?.leftEye?.lensType ?? state.leftEye.lensType ?? '',
+            },
+        };
+
         // Construct print options from store data and overrides
         // IMPORTANT: Must match DocumentPrinter.printDocument options signature
         const printOptions = {
@@ -107,51 +176,12 @@ export const usePrintHandlers = ({
 
             printControlFlags: overrides.printControlFlags || {},
             printDataOverrides: {
-                glasses: overrides.glasses ?? overrides.unifiedDocumentsState?.printStates?.printGlassesData ?? (() => {
-                    const calcNear = (sph: string | undefined, add: string | undefined) => {
-                        const s = parseFloat(String(sph || '').replace(',', '.')) || 0;
-                        const a = parseFloat(String(add || '').replace(',', '.')) || 0;
-                        if (!sph && !add) return '';
-                        return (formatNumberWithSign(s + a) || (s + a).toFixed(2));
-                    };
-                    return {
-                        rightEye: { 
-                            sph: state.rightEye?.sph || '', cyl: state.rightEye?.cyl || '', axis: state.rightEye?.axis || '', 
-                            add: state.rightEye?.add || '', glassType: state.rightEye?.glassType || '', 
-                            nearSph: calcNear(state.rightEye?.sph, state.rightEye?.add), 
-                            nearCyl: state.rightEye?.cyl || '', nearAxis: state.rightEye?.axis || '', 
-                            emptyEyeOption: 'plan', emptyNearEyeOption: 'plan' 
-                        },
-                        leftEye: { 
-                            sph: state.leftEye?.sph || '', cyl: state.leftEye?.cyl || '', axis: state.leftEye?.axis || '', 
-                            add: state.leftEye?.add || '', glassType: state.leftEye?.glassType || '', 
-                            nearSph: calcNear(state.leftEye?.sph, state.leftEye?.add), 
-                            nearCyl: state.leftEye?.cyl || '', nearAxis: state.leftEye?.axis || '', 
-                            emptyEyeOption: 'plan', emptyNearEyeOption: 'plan' 
-                        },
-                    };
-                })(),
-                contacts: overrides.contacts ?? overrides.unifiedDocumentsState?.printStates?.printContactLensesData ?? {
-                    rightEye: { 
-                        sph: state.rightEye?.sph || '', cyl: state.rightEye?.cyl || '', axis: state.rightEye?.axis || '', 
-                        diam: state.rightEye?.diam || '', axis_k: state.rightEye?.axis_k || '', k1: state.rightEye?.k1 || '', k2: state.rightEye?.k2 || '', 
-                        contactLensType: state.rightEye?.contactLensType || 'Sphérique', lensBrand: state.rightEye?.lensBrand || '', lensType: state.rightEye?.lensType || '' 
-                    },
-                    leftEye: { 
-                        sph: state.leftEye?.sph || '', cyl: state.leftEye?.cyl || '', axis: state.leftEye?.axis || '', 
-                        diam: state.leftEye?.diam || '', axis_k: state.leftEye?.axis_k || '', k1: state.leftEye?.k1 || '', k2: state.leftEye?.k2 || '', 
-                        contactLensType: state.leftEye?.contactLensType || 'Sphérique', lensBrand: state.leftEye?.lensBrand || '', lensType: state.leftEye?.lensType || '' 
-                    },
-                },
+                glasses: glassesData,
+                contacts: contactsData,
                 report: overrides.report,
                 workStop: normalizedWorkStop,
                 generic: overrides.generic,
-                visualAcuity: overrides.visualAcuity ?? overrides.unifiedDocumentsState?.printStates?.printVisualAcuityData ?? {
-                    visualAcuityVL_SC_OD: state.rightEye?.visualAcuityVL_SC || state.rightEye?.visualAcuity || '',
-                    visualAcuityVL_SC_OG: state.leftEye?.visualAcuityVL_SC || state.leftEye?.visualAcuity || '',
-                    visualAcuityVL_AC_OD: state.rightEye?.visualAcuityVL_AC || '',
-                    visualAcuityVL_AC_OG: state.leftEye?.visualAcuityVL_AC || '',
-                },
+                visualAcuity: visualAcuityData,
                 certificatAcuite: overrides.certificatAcuite,
                 bilan: bilanFields,
                 absence: normalizedAbsence,

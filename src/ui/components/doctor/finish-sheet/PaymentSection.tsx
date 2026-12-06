@@ -17,8 +17,8 @@ interface PaymentSectionProps {
     amount: number | '';
     onAmountChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     setAmount: (val: number | '' | ((prev: number | '') => number | '')) => void;
-    status: string;
-    setStatus: (val: string) => void;
+    status: string | null;
+    setStatus: (val: string | null) => void;
 }
 
 export function PaymentSection({

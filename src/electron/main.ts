@@ -1,13 +1,21 @@
-import { app, BrowserWindow, ipcMain, Menu, protocol } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, protocol, shell, dialog } from 'electron';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { setupORPCServer } from './orpc/server.js';
 import { closeDatabase } from './db/database.js';
 import { log } from './lib/log.js';
+import { DiagnosticSupport } from './lib/support-upload.js';
+import { createSupportDialog } from './lib/support-dialog.js';
 import pkg from 'electron-updater';
 const { autoUpdater } = pkg;
+const diagnosticDirectory = path.join(app.getPath('userData'), 'logs');
+log.configureFileLogging(diagnosticDirectory, { appVersion: app.getVersion(), platform: process.platform });
+process.on('uncaughtExceptionMonitor', () => log.error('app.uncaught-exception'));
 const processStartedAt = log.start();
+const diagnosticSupport = new DiagnosticSupport({ userDataDirectory: app.getPath('userData'), logsDirectory: diagnosticDirectory,
+    appVersion: app.getVersion(), platform: process.platform });
+const showSupportDialog = createSupportDialog(diagnosticSupport, options => dialog.showMessageBox(options));
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -78,6 +86,18 @@ const LOADER_HEIGHT = 300;
 
 function addZoomShortcuts(window: BrowserWindow) {
 	window.webContents.on('before-input-event', (event, input) => {
+		if (input.type === 'keyDown' && input.control && input.shift && input.key.toLowerCase() === 'd') {
+			event.preventDefault();
+			void showSupportDialog().catch(() => log.warn('diagnostics.dialog.failed'));
+			return;
+		}
+		if (input.type === 'keyDown' && input.control && input.shift && input.key.toLowerCase() === 'l') {
+			event.preventDefault();
+			shell.openPath(diagnosticDirectory).then(error => {
+				if (error) log.warn('diagnostics.open-folder.failed');
+			}).catch(() => log.warn('diagnostics.open-folder.failed'));
+			return;
+		}
 		if (input.type !== 'keyDown' || !input.control || input.alt || input.meta) return;
 
 		const currentZoom = window.webContents.getZoomFactor();
@@ -699,7 +719,14 @@ function setupAutoUpdater() {
 }
 
 app.whenReady().then(async () => {
-	Menu.setApplicationMenu(null);
+	Menu.setApplicationMenu(Menu.buildFromTemplate([
+		...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
+		{ label: 'Aide', submenu: [
+			{ label: 'Envoyer un diagnostic…', click: () => { void showSupportDialog().catch(() => log.warn('diagnostics.dialog.failed')); } },
+			{ label: 'Ouvrir les journaux', click: () => { void shell.openPath(diagnosticDirectory).catch(() => log.warn('diagnostics.open-folder.failed')); } },
+		] },
+	]));
+	diagnosticSupport.startRetries();
 
 	try {
 		const cachePath = path.join(app.getPath('userData'), 'Cache');
@@ -866,6 +893,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+	diagnosticSupport.stopRetries();
 	log.info('app.quit');
 	closeDatabase();
 });

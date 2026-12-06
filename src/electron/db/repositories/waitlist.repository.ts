@@ -5,7 +5,8 @@
  * Handles patient tracking, dilation management, and state transitions.
  */
 
-import { getDatabase } from '../database.js';
+import { getDatabase, getConfig } from '../database.js';
+import { assertSchedulingCompletion } from '../visit-workflow.js';
 import { randomUUID } from 'crypto';
 import { getLocalISOString } from '../../lib/time.js';
 import { toTitleCase } from '../../lib/formatters.js';
@@ -165,6 +166,9 @@ export class WaitlistRepository {
      * @returns True if update was successful, false otherwise
      */
     updateStatus(id: string, state: string): boolean {
+        if (getConfig().appMode !== 'secretary') {
+            assertSchedulingCompletion(this.db, 'waitlist', id, state);
+        }
         const result = this.db.prepare("UPDATE waitlist_entries SET state = ?, updated_at = datetime('now', 'localtime') WHERE id = ?").run(state, id);
         return result.changes > 0;
     }

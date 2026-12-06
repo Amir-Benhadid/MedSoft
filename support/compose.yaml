@@ -1,0 +1,39 @@
+services:
+  receiver:
+    build:
+      context: ..
+      dockerfile: support/Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 64
+    environment:
+      SUPPORT_UPLOAD_TOKENS: ${SUPPORT_UPLOAD_TOKENS:?Set installation upload tokens}
+      SUPPORT_ADMIN_TOKEN: ${SUPPORT_ADMIN_TOKEN:?Set a separate administrator token}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SUPPORT_EMAIL_FROM: ${SUPPORT_EMAIL_FROM:-}
+      SUPPORT_EMAIL_TO: ${SUPPORT_EMAIL_TO:-}
+    volumes:
+      - reports:/data
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SUPPORT_DOMAIN: ${SUPPORT_DOMAIN:?Set the support domain}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      receiver:
+        condition: service_healthy
+volumes:
+  reports:
+  caddy-data:
+  caddy-config:

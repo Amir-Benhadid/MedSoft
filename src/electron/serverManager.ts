@@ -236,7 +236,7 @@ export class ElectronServerManager {
 					return;
 				}
 
-				const result = await executeORPC(procedure, input);
+				const result = await executeORPC(procedure, input, 'http');
 				res.json(result);
 
 			} catch (error: any) {

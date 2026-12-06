@@ -49,6 +49,13 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
         selectedDiversDocument,
     } = useDocumentPreview({ activeDocTab });
 
+    // Empty document overrides are intentional deletions, not requests to reuse clinical values.
+    const reportAVSCOD = reportData?.printVisualAcuityVL_SC_OD ?? reportData?.visualAcuityVL_SC_OD ?? rightEyeData?.visualAcuityVL_SC ?? rightEyeData?.visualAcuity;
+    const reportAVSCOG = reportData?.printVisualAcuityVL_SC_OG ?? reportData?.visualAcuityVL_SC_OG ?? leftEyeData?.visualAcuityVL_SC ?? leftEyeData?.visualAcuity;
+    const reportAVACOD = reportData?.printVisualAcuityVL_AC_OD ?? reportData?.visualAcuityVL_AC_OD ?? rightEyeData?.visualAcuityVL_AC;
+    const reportAVACOG = reportData?.printVisualAcuityVL_AC_OG ?? reportData?.visualAcuityVL_AC_OG ?? leftEyeData?.visualAcuityVL_AC;
+    const reportConclusion = reportData?.conclusion ?? detailedClinicalExam?.diagnosis;
+
     // No accordion state needed - preview shows all medications fully expanded
 
     return (
@@ -717,8 +724,8 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
 
                                     {(() => {
                                         // Get the combined antecedents value (same logic as ReportDocument)
-                                        const generalHistory = reportData?.generalMedicalHistory || detailedClinicalExam?.generalMedicalHistory;
-                                        const ophthalmologicalHistory = reportData?.ophthalmologicalHistory || detailedClinicalExam?.ophthalmologicalHistory;
+                                        const generalHistory = reportData?.generalMedicalHistory ?? detailedClinicalExam?.generalMedicalHistory;
+                                        const ophthalmologicalHistory = reportData?.ophthalmologicalHistory ?? detailedClinicalExam?.ophthalmologicalHistory;
 
                                         let antecedentsValue = '';
                                         if (generalHistory && ophthalmologicalHistory) {
@@ -757,22 +764,20 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
 
                                     {/* Visual Acuity - Sans Correction */}
                                     {printControlFlags?.includeVisualAcuityWithoutCorrection &&
-                                        (reportData.printVisualAcuityVL_SC_OD || reportData.printVisualAcuityVL_SC_OG ||
-                                            reportData.visualAcuityVL_SC_OD || reportData.visualAcuityVL_SC_OG ||
-                                            rightEyeData?.visualAcuityVL_SC || leftEyeData?.visualAcuityVL_SC) && (
+                                        (reportAVSCOD || reportAVSCOG) && (
                                             <>
                                                 <p className="text-xs mb-1">
                                                     Acuité visuelle sans correction:
                                                 </p>
                                                 <div className="flex gap-4 mb-2">
-                                                    {(reportData.printVisualAcuityVL_SC_OD || reportData.visualAcuityVL_SC_OD || rightEyeData?.visualAcuityVL_SC) && (
+                                                    {reportAVSCOD && (
                                                         <p className="text-xs">
-                                                            OD: {reportData.printVisualAcuityVL_SC_OD || reportData.visualAcuityVL_SC_OD || rightEyeData?.visualAcuityVL_SC}
+                                                            OD: {reportAVSCOD}
                                                         </p>
                                                     )}
-                                                    {(reportData.printVisualAcuityVL_SC_OG || reportData.visualAcuityVL_SC_OG || leftEyeData?.visualAcuityVL_SC) && (
+                                                    {reportAVSCOG && (
                                                         <p className="text-xs">
-                                                            OG: {reportData.printVisualAcuityVL_SC_OG || reportData.visualAcuityVL_SC_OG || leftEyeData?.visualAcuityVL_SC}
+                                                            OG: {reportAVSCOG}
                                                         </p>
                                                     )}
                                                 </div>
@@ -781,22 +786,20 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
 
                                     {/* Visual Acuity - Avec Correction */}
                                     {printControlFlags?.includeVisualAcuityWithCorrection &&
-                                        (reportData.printVisualAcuityVL_AC_OD || reportData.printVisualAcuityVL_AC_OG ||
-                                            reportData.visualAcuityVL_AC_OD || reportData.visualAcuityVL_AC_OG ||
-                                            rightEyeData?.visualAcuityVL_AC || leftEyeData?.visualAcuityVL_AC) && (
+                                        (reportAVACOD || reportAVACOG) && (
                                             <>
                                                 <p className="text-xs mb-1">
                                                     Acuité visuelle avec correction:
                                                 </p>
                                                 <div className="flex gap-4 mb-2">
-                                                    {(reportData.printVisualAcuityVL_AC_OD || reportData.visualAcuityVL_AC_OD || rightEyeData?.visualAcuityVL_AC) && (
+                                                    {reportAVACOD && (
                                                         <p className="text-xs">
-                                                            OD: {reportData.printVisualAcuityVL_AC_OD || reportData.visualAcuityVL_AC_OD || rightEyeData?.visualAcuityVL_AC}
+                                                            OD: {reportAVACOD}
                                                         </p>
                                                     )}
-                                                    {(reportData.printVisualAcuityVL_AC_OG || reportData.visualAcuityVL_AC_OG || leftEyeData?.visualAcuityVL_AC) && (
+                                                    {reportAVACOG && (
                                                         <p className="text-xs">
-                                                            OG: {reportData.printVisualAcuityVL_AC_OG || reportData.visualAcuityVL_AC_OG || leftEyeData?.visualAcuityVL_AC}
+                                                            OG: {reportAVACOG}
                                                         </p>
                                                     )}
                                                 </div>
@@ -839,8 +842,8 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
                                             return '';
                                         };
 
-                                        const pioCorrigeeOD = reportData?.tonometryOD || getCorrectedIOP('right');
-                                        const pioCorrigeeOG = reportData?.tonometryOG || getCorrectedIOP('left');
+                                        const pioCorrigeeOD = reportData?.tonometryOD ?? getCorrectedIOP('right');
+                                        const pioCorrigeeOG = reportData?.tonometryOG ?? getCorrectedIOP('left');
 
                                         if (pioCorrigeeOD || pioCorrigeeOG) {
                                             return (
@@ -888,13 +891,13 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
                                         </>
                                     )}
 
-                                    {(detailedClinicalExam?.diagnosis || reportData.conclusion) && (
+                                    {reportConclusion && (
                                         <>
                                             <p className="text-xs mb-1">
                                                 Conclusion:
                                             </p>
                                             <p className="text-xs">
-                                                {detailedClinicalExam?.diagnosis || reportData.conclusion}
+                                                {reportConclusion}
                                             </p>
                                         </>
                                     )}

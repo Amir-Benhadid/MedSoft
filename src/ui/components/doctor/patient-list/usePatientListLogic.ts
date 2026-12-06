@@ -72,6 +72,7 @@ export function usePatientListLogic() {
                         notes: appt.notes,
                         needsDilation: appt.needs_dilation,
                         consultationTypeId: appt.consultation_type_id,
+                        arrivalTime: appt.arrived_at && Number.isFinite(Date.parse(appt.arrived_at)) ? new Date(appt.arrived_at) : undefined,
                     });
                 }
             });
@@ -87,7 +88,7 @@ export function usePatientListLogic() {
             };
             const scoreDiff = score(a.status) - score(b.status);
             if (scoreDiff !== 0) return scoreDiff;
-            return a.time.getTime() - b.time.getTime();
+            return (a.arrivalTime ?? a.time).getTime() - (b.arrivalTime ?? b.time).getTime();
         });
     }, [waitlist, appointments]);
 

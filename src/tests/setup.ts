@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 
 // Mock window.electronAPI (not available in test env)
 Object.defineProperty(window, 'electronAPI', {

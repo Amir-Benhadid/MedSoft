@@ -38,6 +38,19 @@ export interface VisualAcuityPrintData {
     [key: string]: any;
 }
 
+export interface VisualAcuityCertificatePrintData {
+    rightEye: {
+        visualAcuityVL_SC: string;
+        visualAcuityVL_AC: string;
+        glassType: string;
+    };
+    leftEye: {
+        visualAcuityVL_SC: string;
+        visualAcuityVL_AC: string;
+        glassType: string;
+    };
+}
+
 export interface WorkStopData {
     startDate?: Date | string;
     endDate?: Date | string;
@@ -55,6 +68,7 @@ export interface ReportData {
 export interface DocumentOverrides {
     // Unified state (canonical, source of truth for all print documents)
     unifiedDocumentsState?: {
+        [key: string]: unknown;
         bilanFields?: InternalBilanFields;
         customFieldInputs?: {
             bilanPreOp: string;
@@ -73,7 +87,7 @@ export interface DocumentOverrides {
             printAbsenceData?: { consultationDate: Date | string };
             printWorkStopData?: WorkStopPrintData;
             selectedDiversDocument?: string;
-            printMedicalRecordData?: Record<string, unknown>;
+            printMedicalRecordData?: Record<string, string>;
             printGenericData?: { title: string; text: string };
         };
     };
@@ -88,12 +102,15 @@ export interface DocumentOverrides {
     printPrescriptionData?: PrescriptionData;
     workStop?: WorkStopPrintData;
     absence?: { consultationDate: Date | string };
-    medicalRecord?: { documentType: string; printData: Record<string, unknown> };
-    divers?: unknown;
+    medicalRecord?: { documentType: string; printData: Record<string, string> };
+    divers?: {
+        certificateContent: string;
+        certificateTitle: string;
+    };
     generic?: unknown;
     customGeneric?: { title: string; text: string };
     selectedGenericTemplate?: string;
     printed?: string[];
     radiography_dynamic?: unknown;
-    certificatAcuite?: unknown;
+    certificatAcuite?: VisualAcuityCertificatePrintData;
 }

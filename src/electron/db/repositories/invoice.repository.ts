@@ -5,9 +5,11 @@
  * Handles payment tracking, invoice creation, and payment status updates.
  */
 
-import { getDatabase } from '../database.js';
+import { getDatabase, getConfig } from '../database.js';
 import { z } from 'zod';
 import { getLocalISOString } from '../../lib/time.js';
+import { RecordVisitPaymentSchema, VisitPaymentRejected, type RecordVisitPaymentInput } from '../schemas/visit-billing.schema.js';
+import { findSchedulingVisit, linkConsultationVisit, updateSchedulingVisit, type ConsultationVisit } from '../visit-workflow.js';
 
 export const InvoiceSchema = z.object({
     id: z.string(),
@@ -159,6 +161,10 @@ export class InvoiceRepository {
      * @returns True if update was successful, false otherwise
      */
     update(id: string, updates: Partial<Invoice>): boolean {
+        // Older LAN clients must upgrade rather than overwrite concurrent receipts.
+        if (updates.paid !== undefined && getConfig().appMode !== 'secretary') {
+            throw new Error('Veuillez mettre à jour le client et utiliser l’encaissement par rendez-vous.');
+        }
         const sets: string[] = [];
         const values: any[] = [];
         const now = getLocalISOString();
@@ -192,6 +198,60 @@ export class InvoiceRepository {
         const invoice = this.findById(id);
         if (!invoice) return false;
         return this.update(id, { paid: invoice.total });
+    }
+
+    recordVisitPayment(rawInput: RecordVisitPaymentInput) {
+        const input = RecordVisitPaymentSchema.parse(rawInput);
+        return this.db.transaction(() => {
+            const previous = this.db.prepare('SELECT * FROM invoice_payments WHERE request_id = ?').get(input.requestId) as any;
+            if (previous) {
+                if (previous.invoice_id !== input.invoiceId || previous.consultation_id !== input.consultationId
+                    || previous.patient_id !== input.patientId || previous.amount !== input.amount
+                    || previous.appointment_id !== (input.appointmentId ?? null) || previous.waitlist_id !== (input.waitlistId ?? null)) {
+                    throw new VisitPaymentRejected('Cette référence de paiement a déjà été utilisée.');
+                }
+                const invoice = this.findById(input.invoiceId);
+                if (!invoice) throw new VisitPaymentRejected('Facture introuvable.');
+                return { success: true as const, invoice, state: invoice.paid >= invoice.total ? 'paid' as const : 'creance' as const };
+            }
+
+            const consultation = this.db.prepare('SELECT * FROM consultations WHERE id = ?').get(input.consultationId) as
+                (ConsultationVisit & { status: string; exclude_from_stats: number }) | undefined;
+            if (!consultation || consultation.patient_id !== input.patientId || consultation.status !== 'completed'
+                || consultation.exclude_from_stats || consultation.date.split('T')[0] !== getLocalISOString().split('T')[0]) {
+                throw new VisitPaymentRejected('Une consultation du jour confirmée par le médecin est requise.');
+            }
+            const invoice = this.findById(input.invoiceId);
+            if (!invoice || invoice.consultation_id !== consultation.id || (invoice.patient_id && invoice.patient_id !== input.patientId)) {
+                throw new VisitPaymentRejected('La facture ne correspond pas à cette consultation.');
+            }
+            let visit;
+            try {
+                visit = findSchedulingVisit(this.db, consultation);
+            } catch {
+                throw new VisitPaymentRejected('Le rendez-vous doit être lié explicitement à cette consultation.');
+            }
+            if (!visit || (visit.source === 'appointment' ? visit.id !== input.appointmentId : visit.id !== input.waitlistId)
+                || !['completed', 'creance', 'paid'].includes(visit.state)) {
+                throw new VisitPaymentRejected('Le rendez-vous ne correspond pas à cette consultation confirmée.');
+            }
+            if (!Number.isFinite(invoice.total) || !Number.isFinite(invoice.paid) || input.amount > Math.max(0, invoice.total - invoice.paid)) {
+                throw new VisitPaymentRejected('Le montant dépasse le solde restant. Actualisez la facture.');
+            }
+
+            const now = getLocalISOString();
+            this.db.prepare(`INSERT INTO invoice_payments
+                (request_id, invoice_id, consultation_id, patient_id, appointment_id, waitlist_id, amount, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+                .run(input.requestId, input.invoiceId, input.consultationId, input.patientId,
+                    input.appointmentId ?? null, input.waitlistId ?? null, input.amount, now);
+            this.db.prepare('UPDATE invoices SET paid = paid + ?, updated_at = ? WHERE id = ?').run(input.amount, now, input.invoiceId);
+            const updated = this.findById(input.invoiceId)!;
+            const state = updated.paid >= updated.total ? 'paid' as const : 'creance' as const;
+            linkConsultationVisit(this.db, consultation, visit);
+            updateSchedulingVisit(this.db, visit, state);
+            return { success: true as const, invoice: updated, state };
+        }).immediate();
     }
 
     /**

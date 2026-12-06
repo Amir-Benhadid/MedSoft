@@ -32,6 +32,7 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
         consultationData,
         isConsultationLoading,
         saveMutation,
+        autosaveStatus,
         consultationTypes,
         isFinishSheetOpen,
         setIsFinishSheetOpen,
@@ -112,6 +113,7 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
                 patient={patient}
                 onBack={handleBack}
                 saveMutation={saveMutation}
+                autosaveStatus={autosaveStatus}
                 setIsFinishSheetOpen={setIsFinishSheetOpen}
                 onFinishConsultation={handleFinishConsultation}
                 isFinishSheetOpen={isFinishSheetOpen}
@@ -169,7 +171,7 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
             <FinishConsultationSheet
                 isOpen={isFinishSheetOpen}
                 onClose={() => setIsFinishSheetOpen(false)}
-                onConfirm={(data) => saveMutation.mutate({ paymentData: data, finish: true })}
+                onConfirm={(data) => saveMutation.mutateAsync({ paymentData: data, finish: true })}
                 patientId={patientId}
                 consultationId={currentConsultationId || undefined}
                 consultationStatus={currentConsultationStatus || undefined}
@@ -193,14 +195,6 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
                 isOpen={isPaymentHistoryOpen}
                 onOpenChange={setIsPaymentHistoryOpen}
                 patientId={patientId}
-            />
-
-            <UnsavedConsultationDialog
-                open={!!pendingConsultationSwitch}
-                isSaving={isSwitchingConsultation || saveMutation.isPending}
-                onSave={handleSaveAndSwitch}
-                onDiscard={handleDiscardAndSwitch}
-                onCancel={handleCancelSwitch}
             />
 
             <Dialog open={showAbandonPrompt} onOpenChange={setShowAbandonPrompt}>
@@ -263,6 +257,14 @@ export default function DoctorDashboard({ patientId, consultationId, action, ent
                     </div>
                 </DialogContent>
             </Dialog>
+
+            <UnsavedConsultationDialog
+                open={!!pendingConsultationSwitch}
+                isSaving={isSwitchingConsultation || saveMutation.isPending}
+                onSave={handleSaveAndSwitch}
+                onDiscard={handleDiscardAndSwitch}
+                onCancel={handleCancelSwitch}
+            />
         </div>
     );
 }

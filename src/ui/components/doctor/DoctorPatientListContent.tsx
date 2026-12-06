@@ -6,8 +6,7 @@ import PatientListView from './patient-list/PatientListView';
 import { usePatientListLogic } from './patient-list/usePatientListLogic';
 import { UnifiedPatientItem } from './patient-list/types';
 import { useConsultationTypes } from '@/ui/hooks/useConsultationTypes';
-import { format } from 'date-fns';
-import { getAge } from './patient-list/utils';
+import { getAge, formatPresenceTime } from './patient-list/utils';
 import { Badge } from '@/ui/components/ui/badge';
 
 interface DoctorPatientListContentProps {
@@ -77,7 +76,7 @@ export default function DoctorPatientListContent({ onSelectPatient, selectedPati
 
                                 {/* Time */}
                                 <span className="text-xs font-black text-emerald-700 tabular-nums w-[10%] min-w-[50px]">
-                                    {format(patient.time, 'HH:mm')}
+                                    {formatPresenceTime(patient.arrivalTime)}
                                 </span>
 
                                 {/* Age */}

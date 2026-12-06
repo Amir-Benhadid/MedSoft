@@ -1,0 +1,9 @@
+**
+!package.json
+!support/
+!support/Dockerfile
+!support/server.mjs
+!src/
+!src/electron/
+!src/electron/lib/
+!src/electron/lib/support-contract.ts

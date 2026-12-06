@@ -19,6 +19,8 @@ interface PaymentDetailsSectionProps {
     selectedTypeId?: string;
     setSelectedTypeId?: (id: string) => void;
     isInvoiceMissing?: boolean;
+    disabled?: boolean;
+    pendingVerification?: boolean;
 }
 
 export function PaymentDetailsSection({
@@ -31,7 +33,9 @@ export function PaymentDetailsSection({
     consultationTypes = [],
     selectedTypeId,
     setSelectedTypeId,
-    isInvoiceMissing = false
+    isInvoiceMissing = false,
+    disabled = false,
+    pendingVerification = false
 }: PaymentDetailsSectionProps) {
     return (
         <div className="space-y-5">
@@ -45,6 +49,7 @@ export function PaymentDetailsSection({
                             return (
                                 <button
                                     key={type.id}
+                                    disabled={disabled}
                                     onClick={() => setSelectedTypeId?.(type.id.toString())}
                                     className={cn(
                                         "relative cursor-pointer border-2 rounded-xl p-3 transition-all text-left outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 active:scale-[0.98]",
@@ -94,7 +99,7 @@ export function PaymentDetailsSection({
 
             {/* Payment Input Card */}
             <Card className="p-5 shadow-sm border-slate-200 space-y-4">
-                <Label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                <Label htmlFor="secretary-payment-amount" className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
                     Somme Reçue (Encaissement)
                 </Label>
@@ -114,6 +119,8 @@ export function PaymentDetailsSection({
                             )} />
                         </div>
                         <PriceInput
+                            id="secretary-payment-amount"
+                            disabled={disabled}
                             value={amountToPay}
                             onValueChange={setAmountToPay}
                             className={cn(
@@ -132,25 +139,28 @@ export function PaymentDetailsSection({
                         <Button
                             size="sm" variant="outline" className="h-9 bg-slate-50/80 border-slate-200 hover:bg-white hover:border-slate-300 transition-all font-semibold text-slate-600 active:scale-[0.97]"
                             onClick={() => setAmountToPay((prev) => (prev === '' ? 0 : Number(prev)) + 500)}
+                            disabled={disabled}
                         >
                             +500 DA
                         </Button>
                         <Button
                             size="sm" variant="outline" className="h-9 bg-slate-50/80 border-slate-200 hover:bg-white hover:border-slate-300 transition-all font-semibold text-slate-600 active:scale-[0.97]"
                             onClick={() => setAmountToPay((prev) => Math.max(0, (prev === '' ? 0 : Number(prev)) - 500))}
+                            disabled={disabled}
                         >
                             -500 DA
                         </Button>
                         <Button
                             size="sm" variant="outline" className="h-9 bg-blue-50/80 border-blue-200 hover:bg-blue-100 hover:border-blue-300 transition-all font-semibold text-blue-600 active:scale-[0.97]"
-                            onClick={() => setAmountToPay(originalAmount)}
+                            onClick={() => setAmountToPay(Math.max(0, originalAmount - previousPaid))}
+                            disabled={disabled}
                         >
                             Tout
                         </Button>
                     </div>
                 </div>
 
-                {isPartial && (
+                {isPartial && !pendingVerification && (
                     <div className="animate-in fade-in slide-in-from-top-1 pt-1">
                         <Card className="p-3 bg-amber-50 border-amber-100 shadow-none">
                             <div className="flex items-start gap-2.5 text-amber-800">

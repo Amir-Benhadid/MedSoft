@@ -10,5 +10,5 @@ export interface UnifiedPatientItem {
     needsDilation?: boolean;
     dilationStatus?: string;
     consultationTypeId?: number;
-    arrivalTime?: Date; // When patient arrived (for waitlist entries)
+    arrivalTime?: Date; // Recorded presence time for both appointments and walk-ins.
 }

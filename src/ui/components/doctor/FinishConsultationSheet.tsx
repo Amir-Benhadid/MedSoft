@@ -21,7 +21,7 @@ interface FinishConsultationSheetProps {
             timeframe: string;
             reason: string;
         };
-    }) => void;
+    }) => void | Promise<unknown>;
     consultationTypes: ConsultationType[];
     nextAppointmentData?: {
         date?: string;
@@ -57,7 +57,8 @@ export function FinishConsultationSheet({
         setNextApptType,
         nextApptTimeframe,
         setNextApptTimeframe,
-        handleConfirm
+        handleConfirm,
+        isConfirming
     } = useFinishSheetLogic({
         isOpen,
         consultationId,
@@ -69,7 +70,7 @@ export function FinishConsultationSheet({
     });
 
     return (
-        <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <Sheet open={isOpen} onOpenChange={(open) => !open && !isConfirming && onClose()}>
             <SheetContent className="w-full sm:max-w-[620px] overflow-y-auto flex flex-col p-0 gap-0 border-l shadow-2xl">
                 <SheetHeader className="px-4 py-3 border-b bg-white shrink-0">
                     <SheetTitle className="flex items-center gap-2 text-base font-semibold text-slate-800">
@@ -114,10 +115,10 @@ export function FinishConsultationSheet({
                 </div>
 
                 <SheetFooter className="px-4 py-3 bg-white border-t shrink-0 flex gap-2">
-                    <Button variant="outline" onClick={onClose} className="flex-1 h-9 text-slate-600 border-slate-200 hover:bg-slate-50 font-medium">
+                    <Button variant="outline" disabled={isConfirming} onClick={onClose} className="flex-1 h-9 text-slate-600 border-slate-200 hover:bg-slate-50 font-medium">
                         Annuler
                     </Button>
-                    <Button onClick={handleConfirm} disabled={!status} className="flex-[2] h-9 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm transition-all active:scale-[0.98]">
+                    <Button onClick={handleConfirm} disabled={!status || isConfirming} aria-busy={isConfirming} className="flex-[2] h-9 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm transition-all active:scale-[0.98]">
                         <Check className="w-4 h-4 mr-2" />
                         Terminer la Consultation
                     </Button>

@@ -1,6 +1,8 @@
 import { format, differenceInYears } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
+export const formatPresenceTime = (arrivalTime?: Date) => arrivalTime && Number.isFinite(arrivalTime.getTime()) ? format(arrivalTime, 'HH:mm') : '—';
+
 export const getInitials = (p: any) => `${p?.surname?.[0] || ''}${p?.name?.[0] || ''}`.toUpperCase();
 
 export const getStatusColor = (status: string) => {

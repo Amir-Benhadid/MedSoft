@@ -135,12 +135,12 @@ export const useDocumentsState = ({
     const unified = documentOverrides.unifiedDocumentsState || {};
     const pStates = unified.printStates || {};
 
-    const createSetter = (key: string, isPrintState: boolean, legacyKey?: string, defaultValue?: any) => (updater: any) => {
+    const createSetter = (key: string, isPrintState: boolean, legacyKey?: keyof import('@/ui/types/documentOverrides').DocumentOverrides, defaultValue?: any) => (updater: any) => {
         const safePrev = documentOverrides.unifiedDocumentsState || {};
         const currentState = isPrintState ? (safePrev.printStates?.[key] || defaultValue || {}) : (safePrev[key] || defaultValue || {});
         const newState = typeof updater === 'function' ? updater(currentState) : updater;
 
-        const nextUnified = { ...safePrev };
+        const nextUnified = { ...safePrev } as typeof safePrev & Record<string, unknown>;
         if (isPrintState) {
             nextUnified.printStates = { ...(safePrev.printStates || {}), [key]: newState };
             
@@ -224,12 +224,23 @@ export const useDocumentsState = ({
     const bilanFields = normalizeBilanFields(unified.bilanFields);
     const printControlFlags = unified.printControlFlags || DEFAULT_PRINT_CONTROL_FLAGS;
 
-    const printWorkStopData = pStates.printWorkStopData || {
-        startDate: workStopData?.startDate,
-        endDate: workStopData?.endDate,
-        exitAuthorized: workStopData?.exitAuthorized ?? true,
-        isProlongation: workStopData?.isProlongation ?? false,
-        isReprise: workStopData?.isReprise ?? false,
+    const storedPrintWorkStopData = pStates.printWorkStopData as {
+        startDate?: Date | string;
+        endDate?: Date | string;
+        exitAuthorized?: boolean;
+        isProlongation?: boolean;
+        isReprise?: boolean;
+    } | undefined;
+    const toDate = (value: Date | string | undefined) => {
+        if (!value) return undefined;
+        return value instanceof Date ? value : new Date(value);
+    };
+    const printWorkStopData: WorkStopPrintData = {
+        startDate: toDate(storedPrintWorkStopData?.startDate ?? workStopData?.startDate),
+        endDate: toDate(storedPrintWorkStopData?.endDate ?? workStopData?.endDate),
+        exitAuthorized: storedPrintWorkStopData?.exitAuthorized ?? workStopData?.exitAuthorized ?? true,
+        isProlongation: storedPrintWorkStopData?.isProlongation ?? workStopData?.isProlongation ?? false,
+        isReprise: storedPrintWorkStopData?.isReprise ?? workStopData?.isReprise ?? false,
     };
 
     const printAbsenceData = pStates.printAbsenceData || {

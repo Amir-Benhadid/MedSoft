@@ -33,6 +33,7 @@ export default function RadiographyDashboard({ patientId, consultationId, onBack
         consultationData,
         isConsultationLoading,
         saveMutation,
+        autosaveStatus,
         consultationTypes,
         isFinishSheetOpen,
         setIsFinishSheetOpen,
@@ -92,6 +93,7 @@ export default function RadiographyDashboard({ patientId, consultationId, onBack
                 patient={patient}
                 onBack={onBack}
                 saveMutation={saveMutation}
+                autosaveStatus={autosaveStatus}
                 setIsFinishSheetOpen={setIsFinishSheetOpen}
                 onFinishConsultation={handleFinishConsultation}
                 isFinishSheetOpen={isFinishSheetOpen}
@@ -167,7 +169,7 @@ export default function RadiographyDashboard({ patientId, consultationId, onBack
             <FinishConsultationSheet
                 isOpen={isFinishSheetOpen}
                 onClose={() => setIsFinishSheetOpen(false)}
-                onConfirm={(data) => saveMutation.mutate({ paymentData: data, finish: true })}
+                onConfirm={(data) => saveMutation.mutateAsync({ paymentData: data, finish: true })}
                 patientId={patientId}
                 consultationId={currentConsultationId || undefined}
                 nextAppointmentData={nextAppointmentData}
@@ -191,6 +193,7 @@ export default function RadiographyDashboard({ patientId, consultationId, onBack
                 onDiscard={handleDiscardAndSwitch}
                 onCancel={handleCancelSwitch}
             />
+
         </div>
     );
 }

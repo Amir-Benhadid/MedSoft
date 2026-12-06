@@ -1,0 +1,4 @@
+{
+  "endpoint": "https://support.example.com/reports",
+  "uploadToken": "REPLACE_WITH_THIS_COMPUTERS_UPLOAD_TOKEN"
+}

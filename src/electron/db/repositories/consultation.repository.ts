@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { getLocalISOString } from '../../lib/time.js';
 import { formatNumberWithSign } from '../../lib/formatters.js';
+import { findSchedulingVisit, linkConsultationVisit, updateSchedulingVisit, type ConsultationVisit } from '../visit-workflow.js';
 type Consultation = z.infer<typeof ConsultationSchema>;
 type CreateConsultationInput = z.infer<typeof CreateConsultationSchema>;
 type DetailedClinicalExamData = z.infer<typeof DetailedClinicalExamDataSchema>;
@@ -82,19 +83,6 @@ export class ConsultationRepository {
         };
     }
 
-    private findReusableInvoice(patientId: string, consultationDate: string, consultationId?: string) {
-        const day = consultationDate.split('T')[0];
-        return this.db.prepare(`
-            SELECT id, paid
-            FROM invoices
-            WHERE patient_id = ?
-              AND created_at LIKE ?
-              AND (? IS NULL OR consultation_id != ?)
-            ORDER BY created_at DESC
-            LIMIT 1
-        `).get(patientId, `${day}%`, consultationId || null, consultationId || null) as { id: string; paid: number } | undefined;
-    }
-
     private upsertInvoiceForConsultation({
         consultationId,
         patientId,
@@ -133,26 +121,6 @@ export class ConsultationRepository {
             return existingInvoice.id as string;
         }
 
-        const reusableInvoice = this.findReusableInvoice(patientId, consultationDate, consultationId);
-        if (reusableInvoice) {
-            this.db.prepare(`
-                UPDATE invoices
-                SET consultation_id = ?, patient_id = ?, amount = ?, total = ?, type = ?, method = ?, consultation_type_id = ?, updated_at = ?
-                WHERE id = ?
-            `).run(
-                consultationId,
-                patientId,
-                amount,
-                amount,
-                type,
-                method || 'cash',
-                consultationTypeId || null,
-                now,
-                reusableInvoice.id
-            );
-            return reusableInvoice.id as string;
-        }
-
         const invoiceId = randomUUID();
         this.db.prepare(`
             INSERT INTO invoices (id, consultation_id, patient_id, amount, total, paid, type, method, consultation_type_id, created_at, updated_at)
@@ -173,24 +141,14 @@ export class ConsultationRepository {
         return invoiceId;
     }
 
-    private syncSchedulingPaymentState(patientId: string, total: number, paid: number) {
-        const now = getLocalISOString();
-        const today = now.split('T')[0];
+    private syncSchedulingPaymentState(consultation: ConsultationVisit, total: number, paid: number) {
+        // Historical edits must never advance the current day's queue.
+        if (consultation.date.split('T')[0] !== getLocalISOString().split('T')[0]) return;
+        const visit = findSchedulingVisit(this.db, consultation);
+        if (!visit) return;
+        linkConsultationVisit(this.db, consultation, visit);
         const nextState = paid >= total ? 'paid' : paid > 0 ? 'creance' : 'completed';
-
-        this.db.prepare(`
-            UPDATE appointments
-            SET state = ?, updated_at = ?
-            WHERE patient_id = ? AND state IN ('completed', 'paid', 'creance')
-            AND start_time LIKE ?
-        `).run(nextState, now, patientId, `${today}%`);
-
-        this.db.prepare(`
-            UPDATE waitlist_entries
-            SET state = ?, updated_at = ?
-            WHERE patient_id = ? AND state IN ('completed', 'paid', 'creance')
-            AND arrived_at LIKE ?
-        `).run(nextState, now, patientId, `${today}%`);
+        updateSchedulingVisit(this.db, visit, nextState);
     }
 
     /**
@@ -214,6 +172,8 @@ export class ConsultationRepository {
             date: consultationRow.date,
             type: consultationRow.type,
             status: consultationRow.status as 'pending' | 'completed' | 'abandoned',
+            appointment_id: consultationRow.appointment_id,
+            waitlist_id: consultationRow.waitlist_id,
             exclude_from_stats: Boolean(consultationRow.exclude_from_stats),
             created_at: consultationRow.created_at,
             updated_at: consultationRow.updated_at,
@@ -352,12 +312,13 @@ export class ConsultationRepository {
                             return existing.id;
                         }
 
+                        const visit = data.exclude_from_stats ? undefined : findSchedulingVisit(this.db, data);
                         this.db.prepare(`
                             INSERT INTO consultations (
                                 id, patient_id, date, type, status,
                                 exclude_from_stats, documents_data, prescription,
-                                created_at, updated_at
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                created_at, updated_at, appointment_id, waitlist_id
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         `).run(
                             id,
                             data.patient_id,
@@ -368,8 +329,13 @@ export class ConsultationRepository {
                             data.documents_data ? JSON.stringify(data.documents_data) : null,
                             JSON.stringify(data.prescription || {}),
                             now,
-                            now
+                            now,
+                            visit?.source === 'appointment' ? visit.id : null,
+                            visit?.source === 'waitlist' ? visit.id : null
                         );
+                        if (visit && (data.status ?? 'pending') === 'pending') {
+                            updateSchedulingVisit(this.db, visit, 'in_consultation');
+                        }
 
                         if (this.hasTable('eye_measurements')) {
                             const insertEye = this.db.prepare(`
@@ -474,20 +440,10 @@ export class ConsultationRepository {
                         }
                     }
 
-                    if (data.status === 'completed' && !data.exclude_from_stats) {
-                        const targetState = 'completed';
-                        const today = now.split('T')[0];
-                        this.db.prepare(`
-                            UPDATE appointments SET state = ?, updated_at = ?
-                            WHERE patient_id = ? AND state IN ('in_consultation', 'arrived', 'confirmed', 'pending')
-                            AND start_time LIKE ?
-                        `).run(targetState, now, data.patient_id, `${today}%`);
-
-                        this.db.prepare(`
-                            UPDATE waitlist_entries SET state = ?, updated_at = ?
-                            WHERE patient_id = ? AND state IN ('in_consultation', 'waiting', 'in_progress')
-                            AND arrived_at LIKE ?
-                        `).run(targetState, now, data.patient_id, `${today}%`);
+                    if (!isSecretary && data.status === 'completed' && !data.exclude_from_stats) {
+                        const consult = this.db.prepare('SELECT * FROM consultations WHERE id = ?').get(id) as ConsultationVisit;
+                        const invoice = this.db.prepare('SELECT total, paid FROM invoices WHERE consultation_id = ?').get(id) as any;
+                        this.syncSchedulingPaymentState(consult, invoice?.total ?? Infinity, invoice?.paid ?? 0);
                     }
 
                     if (!isSecretary) {
@@ -571,6 +527,13 @@ export class ConsultationRepository {
 
         try {
             const transaction = this.db.transaction(() => {
+                const original = hasConsultations && !isSecretary
+                    ? this.db.prepare('SELECT * FROM consultations WHERE id = ?').get(id) as (ConsultationVisit & { status: string; exclude_from_stats: number }) | undefined
+                    : undefined;
+                if (!isSecretary && !original) throw new Error('Consultation not found');
+                if (original && updates.patient_id && updates.patient_id !== original.patient_id) {
+                    throw new Error('Consultation patient mismatch');
+                }
                 if (hasConsultations && !isSecretary) {
                     const sets: string[] = [];
                     const values: any[] = [];
@@ -674,10 +637,6 @@ export class ConsultationRepository {
                             consultationTypeId: updates.payment.consultation_type_id || null,
                         });
 
-                        const syncedInvoice = this.db.prepare('SELECT total, paid FROM invoices WHERE consultation_id = ?').get(id) as any;
-                        if (syncedInvoice && !Boolean(updates.exclude_from_stats ?? consultMeta?.exclude_from_stats)) {
-                            this.syncSchedulingPaymentState(consultationPatientId, syncedInvoice.total || 0, syncedInvoice.paid || 0);
-                        }
                     }
                 }
 
@@ -704,7 +663,14 @@ export class ConsultationRepository {
                     }
                 }
 
-                if (updates.status === 'completed' && !Boolean(updates.exclude_from_stats ?? consultFlags?.exclude_from_stats)) {
+                if (!isSecretary && original && !(updates.exclude_from_stats ?? consultFlags?.exclude_from_stats)
+                    && ((updates.status === 'completed' && original.status !== 'completed') || (updates.payment && consultFlags?.status === 'completed'))) {
+                    const consultation = this.db.prepare('SELECT * FROM consultations WHERE id = ?').get(id) as ConsultationVisit;
+                    const invoice = this.db.prepare('SELECT total, paid FROM invoices WHERE consultation_id = ?').get(id) as any;
+                    this.syncSchedulingPaymentState(consultation, invoice?.total ?? Infinity, invoice?.paid ?? 0);
+                }
+
+                if (isSecretary && updates.status === 'completed' && !(updates.exclude_from_stats ?? consultFlags?.exclude_from_stats)) {
                     let patientId: string | null = null;
                     if (updates.patient_id) {
                         patientId = updates.patient_id;

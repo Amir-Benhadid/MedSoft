@@ -34,17 +34,19 @@ const lazyLink = {
                 ...context // Pass context if needed, though fetch opt are specific
             });
 
-            if (!response.ok) {
-                try {
-                    const errErr = await response.json();
-                    throw new Error(errErr.error?.message || `RPC Error: ${response.statusText}`);
-                } catch (e: any) {
-                    if (e.message.startsWith('RPC Error')) throw e;
-                    throw new Error(`RPC Error: ${response.statusText}`);
-                }
+            let json: { data?: unknown; error?: { message?: string } };
+            try {
+                json = await response.json();
+            } catch {
+                throw new Error(response.ok ? 'Invalid RPC response' : `RPC Error: ${response.statusText}`);
             }
-
-            const json = await response.json();
+            // The embedded server returns executor errors in an HTTP-200 envelope.
+            if (!response.ok || json?.error) {
+                throw new Error(json?.error?.message || `RPC Error: ${response.statusText}`);
+            }
+            if (!json || typeof json !== 'object' || !('data' in json)) {
+                throw new Error('Invalid RPC response');
+            }
             return json.data; // RPC wrapper returns { data: ... }
         } else {
             // IPC Transport (Default for Host)

@@ -14,6 +14,10 @@ dist-react
 dist-electron
 dist-build
 .env
+support/.env
+support-config.json
+support-outbox/
+support/reports/
 ui2
 *.local
 

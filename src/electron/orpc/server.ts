@@ -19,7 +19,7 @@ const IPC_CHANNEL = 'orpc:invoke';
  */
 export function setupORPCServer() {
 	ipcMain.handle(IPC_CHANNEL, async (event: any, request: { procedure: string; input: any }) => {
-		return await executeORPC(request.procedure, request.input);
+		return await executeORPC(request.procedure, request.input, 'ipc');
 	});
 
 }

@@ -15,13 +15,7 @@ interface UnsavedConsultationDialogProps {
     onCancel: () => void;
 }
 
-export function UnsavedConsultationDialog({
-    open,
-    isSaving,
-    onSave,
-    onDiscard,
-    onCancel,
-}: UnsavedConsultationDialogProps) {
+export function UnsavedConsultationDialog({ open, isSaving, onSave, onDiscard, onCancel }: UnsavedConsultationDialogProps) {
     return (
         <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onCancel()}>
             <DialogContent className="sm:max-w-[425px]">
@@ -32,27 +26,13 @@ export function UnsavedConsultationDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <div className="flex flex-col gap-2 mt-4 w-full">
-                    <Button
-                        onClick={onSave}
-                        disabled={isSaving}
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-                    >
+                    <Button onClick={onSave} disabled={isSaving} className="w-full bg-blue-600 hover:bg-blue-700 text-white">
                         {isSaving ? 'Enregistrement...' : 'Enregistrer et changer'}
                     </Button>
-                    <Button
-                        variant="destructive"
-                        onClick={onDiscard}
-                        disabled={isSaving}
-                        className="w-full bg-red-600 hover:bg-red-700 text-white"
-                    >
+                    <Button variant="destructive" onClick={onDiscard} disabled={isSaving} className="w-full bg-red-600 hover:bg-red-700 text-white">
                         Changer sans enregistrer
                     </Button>
-                    <Button
-                        variant="outline"
-                        onClick={onCancel}
-                        disabled={isSaving}
-                        className="w-full"
-                    >
+                    <Button variant="outline" onClick={onCancel} disabled={isSaving} className="w-full">
                         Annuler
                     </Button>
                 </div>

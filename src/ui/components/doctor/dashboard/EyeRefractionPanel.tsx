@@ -2,6 +2,7 @@ import { memo, useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Popover, PopoverContent, PopoverAnchor } from "@/ui/components/ui/popover";
 import { EyeData, VISUAL_ACUITY_OPTIONS_DISTANCE_SC, VISUAL_ACUITY_OPTIONS_DISTANCE_AC, VISUAL_ACUITY_OPTIONS_NEAR, SPHERE_VALUES, CYLINDER_VALUES, AXIS_VALUES, ADD_VALUES, KERATOMETRY_VALUES, LENS_TYPE_OPTIONS, LENS_BRAND_OPTIONS, GLASS_TYPE_OPTIONS, CONTACT_LENS_TYPE_OPTIONS } from "./types";
 import { DashboardSelect } from '@/ui/components/ui/dashboard-select';
+import { DashboardMultiSelect } from '@/ui/components/ui/dashboard-multi-select';
 import { cn } from "@/ui/lib/utils";
 import { useConsultationStore } from "@/ui/store/consultationStore";
 import { Input } from "@/ui/components/ui/input";
@@ -147,13 +148,13 @@ export const EyeRefractionPanel = memo(function EyeRefractionPanel({ side, readO
                             {/* Type & Material */}
                             <div className="grid grid-cols-2 gap-1.5 xl:gap-2">
                                 <DashboardSelect value={data.contactLensType ?? ''} onChange={(v) => handleChange("contactLensType", v)} options={CONTACT_LENS_TYPE_OPTIONS} disabled={readOnly} placeholder="Type" className="w-full" />
-                                <DashboardSelect value={data.lensType ?? ''} onChange={(v) => handleChange("lensType", v)} options={LENS_TYPE_OPTIONS} disabled={readOnly} placeholder="Matière" className="w-full" />
+                                <DashboardMultiSelect value={data.lensType ?? ''} onChange={(v) => handleChange("lensType", v)} options={LENS_TYPE_OPTIONS} disabled={readOnly} placeholder={`Matière ${title}`} className="w-full" />
                             </div>
  
                             {/* Brand & Glass Type */}
                             <div className="grid grid-cols-2 gap-1.5 xl:gap-2">
-                                <DashboardSelect value={data.lensBrand ?? ''} onChange={(v) => handleChange("lensBrand", v)} options={LENS_BRAND_OPTIONS} disabled={readOnly} placeholder="Marque" className="w-full" />
-                                <DashboardSelect value={data.glassType ?? ''} onChange={(v) => setGlassType(v)} options={GLASS_TYPE_OPTIONS} disabled={readOnly} placeholder="Verres" className="w-full" />
+                                <DashboardMultiSelect value={data.lensBrand ?? ''} onChange={(v) => handleChange("lensBrand", v)} options={LENS_BRAND_OPTIONS} disabled={readOnly} placeholder={`Marque ${title}`} className="w-full" />
+                                <DashboardMultiSelect value={data.glassType ?? ''} onChange={(v) => setGlassType(v)} options={GLASS_TYPE_OPTIONS} disabled={readOnly} placeholder={`Verres ${title}`} className="w-full" />
                             </div>
 
                         </div>

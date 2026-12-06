@@ -13,6 +13,7 @@ import { lentilleService } from '@/ui/services/LentilleService';
 
 // --- Helpers for formatting and syncing ---
 import { formatNumberWithSign } from '@/shared/formatters';
+export { formatNumberWithSign } from '@/shared/formatters';
 
 // --- Helpers for formatting and syncing ---
 export const mergeTags = (newSourceTags: string, previousSourceTags: string, currentDocumentTags: string): string => {
@@ -185,7 +186,11 @@ const syncDocuments = (set: any, get: any, prevState: any) => {
 
 // Module-level snapshot — outside Zustand so it never triggers re-renders
 // and never accumulates nested references. Cleared on reset/load.
-let syncSnapshot: { leftEye: any; rightEye: any; clinicalExam: any } | null = null;
+let syncSnapshot: {
+    leftEye: EyeData;
+    rightEye: EyeData;
+    clinicalExam: DetailedClinicalExamData;
+} | null = null;
 
 export const resetSyncSnapshot = () => { syncSnapshot = null; };
 
@@ -242,7 +247,7 @@ interface ConsultationState {
     setGlassType: (value: string) => void;
 
     setClinicalExam: (data: Partial<DetailedClinicalExamData>) => void;
-    updateClinicalExamField: (field: string, value: any) => void;
+    updateClinicalExamField: (field: string, value: string) => void;
 
     setDilatationRequired: (required: boolean) => void;
 
@@ -254,7 +259,7 @@ interface ConsultationState {
     reset: () => void;
     loadConsultation: (data: any) => void;
     setDocumentOverride: <K extends keyof DocumentOverrides>(docId: K, data: DocumentOverrides[K]) => void;
-    updateDocumentOverride: <K extends keyof DocumentOverrides>(docId: K, field: string, value: any) => void;
+    updateDocumentOverride: <K extends keyof DocumentOverrides>(docId: K, field: string, value: unknown) => void;
 }
 
 const defaultEyeData: EyeData = {
@@ -290,29 +295,55 @@ export const useConsultationStore = create<ConsultationState>((set, get) => ({
 
     setLeftEye: (data) => {
         set((state) => ({ leftEye: { ...state.leftEye, ...data }, isDirty: true }));
+        runSyncDocuments();
     },
     setRightEye: (data) => {
         set((state) => ({ rightEye: { ...state.rightEye, ...data }, isDirty: true }));
+        runSyncDocuments();
     },
 
     updateLeftEyeField: (field, value) => {
         set((state) => {
             const updates: Partial<EyeData> = { [field]: value };
+            if (field === 'objSph') updates.sph = value;
+            if (field === 'objCyl') updates.cyl = value;
+            if (field === 'objAxis') updates.axis = value;
+            if (field === 'objAdd') updates.add = value;
+            if (field === 'glassType') {
+                return {
+                    leftEye: { ...state.leftEye, ...updates },
+                    rightEye: { ...state.rightEye, glassType: value },
+                    isDirty: true,
+                };
+            }
             return {
                 leftEye: { ...state.leftEye, ...updates },
                 isDirty: true
             };
         });
+        runSyncDocuments();
     },
 
     updateRightEyeField: (field, value) => {
         set((state) => {
             const updates: Partial<EyeData> = { [field]: value };
+            if (field === 'objSph') updates.sph = value;
+            if (field === 'objCyl') updates.cyl = value;
+            if (field === 'objAxis') updates.axis = value;
+            if (field === 'objAdd') updates.add = value;
+            if (field === 'glassType') {
+                return {
+                    leftEye: { ...state.leftEye, glassType: value },
+                    rightEye: { ...state.rightEye, ...updates },
+                    isDirty: true,
+                };
+            }
             return {
                 rightEye: { ...state.rightEye, ...updates },
                 isDirty: true
             };
         });
+        runSyncDocuments();
     },
 
     setObjectiveRefraction: (eye, values) => {
@@ -329,6 +360,7 @@ export const useConsultationStore = create<ConsultationState>((set, get) => ({
             },
             isDirty: true,
         }));
+        runSyncDocuments();
     },
 
     setGlassType: (value) => {
@@ -337,22 +369,24 @@ export const useConsultationStore = create<ConsultationState>((set, get) => ({
             rightEye: { ...state.rightEye, glassType: value },
             isDirty: true,
         }));
+        runSyncDocuments();
     },
 
     setClinicalExam: (data) => {
         set((state) => ({ clinicalExam: { ...state.clinicalExam, ...data }, isDirty: true }));
+        runSyncDocuments();
     },
 
     updateClinicalExamField: (field, value) => {
         set((state) => {
-            let newExam = { ...state.clinicalExam };
+            const newExam: DetailedClinicalExamData & Record<string, unknown> = { ...state.clinicalExam };
             if (field.includes('.')) {
                 const parts = field.split('.');
                 const parent = parts[0] as keyof DetailedClinicalExamData;
                 const child = parts[1];
-                if (typeof newExam[parent] === 'object' && newExam[parent] !== null) {
-                    // @ts-ignore
-                    newExam[parent] = { ...newExam[parent], [child]: value };
+                const parentValue = newExam[parent];
+                if (typeof parentValue === 'object' && parentValue !== null) {
+                    newExam[parent] = { ...parentValue, [child]: value } as never;
                 }
                 if (parts[0] === 'anteriorSegment' && parts[1] === 'slit_lamp_exam') {
                     newExam.anteriorSegmentOD = value;
@@ -363,7 +397,6 @@ export const useConsultationStore = create<ConsultationState>((set, get) => ({
                     newExam.fundusOG = value;
                 }
             } else {
-                // @ts-ignore
                 newExam[field] = value;
                 if (field === 'inspection') { newExam.inspectionOD = value; newExam.inspectionOG = value; }
                 if (field === 'motilityExam') { newExam.motilityExamOD = value; newExam.motilityExamOG = value; }
@@ -372,6 +405,7 @@ export const useConsultationStore = create<ConsultationState>((set, get) => ({
             }
             return { clinicalExam: newExam, isDirty: true };
         });
+        runSyncDocuments();
     },
 
     setDilatationRequired: (required) => set({ dilatationRequired: required, isDirty: true }),
@@ -403,5 +437,8 @@ export const useConsultationStore = create<ConsultationState>((set, get) => ({
             documentOverrides: data.documents_data || {},
             isDirty: false
         });
+        // A loaded source is the baseline, not a new edit. Keep saved document-specific overrides.
+        const loaded = get();
+        syncSnapshot = { leftEye: loaded.leftEye, rightEye: loaded.rightEye, clinicalExam: loaded.clinicalExam };
     }
 }));

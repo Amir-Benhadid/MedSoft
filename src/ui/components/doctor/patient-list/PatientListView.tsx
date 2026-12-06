@@ -4,9 +4,8 @@ import { cn } from '@/ui/lib/utils';
 import { Badge } from '@/ui/components/ui/badge';
 import { Button } from '@/ui/components/ui/button';
 import { Clock, ChevronRight, TrendingUp, MapPin, Activity } from 'lucide-react';
-import { format } from 'date-fns';
 import { UnifiedPatientItem } from './types';
-import { getStatusColor, getStatusLabel, getAge } from './utils';
+import { getStatusColor, getStatusLabel, getAge, formatPresenceTime } from './utils';
 
 interface PatientListViewProps {
     list: UnifiedPatientItem[];
@@ -44,19 +43,12 @@ export default function PatientListView({ list, selectedId, onSelect, isLoading 
                                 {item.patient?.surname}{"   "}{item.patient?.name}
                             </span>
 
-                            {/* Appointment Time */}
-                            <span className="text-xs font-bold text-emerald-700 tabular-nums w-[10%] min-w-[50px]">
-                                {format(item.time, 'HH:mm')}
+                            {/* Actual presence time, never the scheduled appointment time. */}
+                            <span title="Heure de présence" className="text-xs font-bold text-emerald-700 tabular-nums w-[10%] min-w-[50px]">
+                                {formatPresenceTime(item.arrivalTime)}
                             </span>
 
-                            {/* Arrival Hour - only show if different from appointment time */}
-                            {item.arrivalTime && format(item.arrivalTime, 'HH:mm') !== format(item.time, 'HH:mm') ? (
-                                <span className="text-xs text-emerald-600/80 tabular-nums w-[10%] min-w-[50px]">
-                                    {format(item.arrivalTime, 'HH:mm')}
-                                </span>
-                            ) : (
-                                <span className="w-[10%] min-w-[50px]" />
-                            )}
+                            <span className="w-[10%] min-w-[50px]" />
 
                             {/* Age */}
                             <span className="text-xs text-emerald-600/80 w-[10%] min-w-[40px]">
@@ -160,19 +152,12 @@ export default function PatientListView({ list, selectedId, onSelect, isLoading 
                                         {item.patient?.surname}{"   "}{item.patient?.name}
                                     </span>
 
-                                    {/* Appointment Time */}
-                                    <span className={cn("text-xs font-bold tabular-nums w-[10%] min-w-[50px]", textColor)}>
-                                        {format(item.time, 'HH:mm')}
+                                    {/* Actual presence time. Unchecked-in patients have no presence hour yet. */}
+                                    <span title="Heure de présence" className={cn("text-xs font-bold tabular-nums w-[10%] min-w-[50px]", textColor)}>
+                                        {formatPresenceTime(item.arrivalTime)}
                                     </span>
 
-                                    {/* Arrival Hour - only show if different from appointment time */}
-                                    {item.arrivalTime && format(item.arrivalTime, 'HH:mm') !== format(item.time, 'HH:mm') ? (
-                                        <span className={cn("text-xs tabular-nums w-[10%] min-w-[50px]", secondaryTextColor)}>
-                                            {format(item.arrivalTime, 'HH:mm')}
-                                        </span>
-                                    ) : (
-                                        <span className="w-[10%] min-w-[50px]" />
-                                    )}
+                                    <span className="w-[10%] min-w-[50px]" />
 
                                     {/* Age */}
                                     <span className={cn("text-xs w-[10%] min-w-[40px]", secondaryTextColor)}>

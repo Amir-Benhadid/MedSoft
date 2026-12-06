@@ -5,14 +5,17 @@ import { useInConsultation } from '@/ui/hooks/useWorkflow';
 import { useUpdateAppointment } from '@/ui/hooks/useAppointments';
 import { useUpdateWaitlistStatus } from '@/ui/hooks/useWaitlist';
 import { cn } from "@/ui/lib/utils";
+import { useConfig } from '@/ui/contexts/ConfigContext';
 
 export default function ConsultationSection() {
     const inConsultation = useInConsultation();
     const updateAppointment = useUpdateAppointment();
     const updateWaitlist = useUpdateWaitlistStatus();
+    const { appMode, serverMode } = useConfig();
+    const isStandaloneSecretary = appMode === 'secretary' && serverMode !== 'client';
 
     const handleCompleteConsultation = (patient: any) => {
-        if (!patient) return;
+        if (!patient || !isStandaloneSecretary) return;
 
         if (patient.appointmentId) {
             updateAppointment.mutate({
@@ -53,6 +56,7 @@ export default function ConsultationSection() {
                                 {inConsultation.surname}{"   "}{inConsultation.name}
                             </p>
                             <p className="text-[10px] text-emerald-100 font-medium uppercase tracking-tight">En consultation</p>
+                            {!isStandaloneSecretary && <p className="text-xs text-emerald-100">En attente de confirmation du médecin</p>}
                         </div>
                     ) : (
                         <div>
@@ -62,9 +66,10 @@ export default function ConsultationSection() {
                     )}
                 </div>
 
-                {inConsultation && (
+                {inConsultation && isStandaloneSecretary && (
                     <Button
                         size="sm"
+                        aria-label="Terminer la consultation"
                         onClick={() => handleCompleteConsultation(inConsultation)}
                         className="h-8 bg-white hover:bg-emerald-50 text-emerald-600 rounded-lg shadow-sm"
                     >

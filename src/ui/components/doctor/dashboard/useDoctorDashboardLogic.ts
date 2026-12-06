@@ -6,6 +6,7 @@ import { runSyncDocuments, useConsultationStore } from '@/ui/store/consultationS
 import { useConsultationTypes } from '@/ui/hooks/useConsultationTypes';
 import { getLocalTodayDate, getDayRangeEncoded, getLocalISOString } from '@/ui/lib/time';
 import { useNavigate } from '@tanstack/react-router';
+import { getConsultationDraft, useConsultationAutosave } from '@/ui/hooks/useConsultationAutosave';
 
 interface UseDoctorDashboardLogicProps {
     patientId: string;
@@ -105,31 +106,31 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
             // Logic 2: Auto-create if action is 'consultation' (triggered from patient list)
             if (action === 'consultation') {
                 try {
+                    let visit: { appointment_id?: string; waitlist_id?: string } = {};
                     if (!isSharedRecordFlow) {
                         const today = getLocalTodayDate();
                         const { start, end } = getDayRangeEncoded(today);
                         
                         // Check if patient has an active appointment first
                         const appointments = await orpcClient.appointments.list({ start, end });
-                        const activeAppt = appointments.find(a => a.patient_id === patientId && ['present', 'booked', 'in_consultation'].includes(a.state));
+                        const eligibleAppointments = appointments.filter(a => a.patient_id === patientId && ['present', 'booked', 'in_consultation'].includes(a.state));
+                        const activeAppt = eligibleAppointments.find(a => a.state === 'in_consultation') || eligibleAppointments[0];
                         
                         const waitlist = await orpcClient.waitlist.list({ start, end });
                          const entry = waitlist.find(w => w.patient_id === patientId && ['waiting', 'in_consultation', 'in_rehabilitation'].includes(w.state));
 
                         if (activeAppt) {
-                            await orpcClient.appointments.update({
-                                id: activeAppt.id,
-                                updates: { state: 'in_consultation' }
-                            });
+                            visit = { appointment_id: activeAppt.id };
                         } else if (entry) {
-                            await orpcClient.waitlist.updateStatus({ id: entry.id, state: 'in_consultation' });
+                            visit = { waitlist_id: entry.id };
                         } else {
-                            await orpcClient.waitlist.add({
+                            const added = await orpcClient.waitlist.add({
                                 patient_id: patientId,
-                                state: 'in_consultation',
+                                state: 'waiting',
                                 arrived_at: getLocalISOString(),
                                 needs_dilation: false
                             });
+                            visit = { waitlist_id: added.id };
                         }
                     }
 
@@ -139,6 +140,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                         type: targetType,
                         status: 'pending',
                         exclude_from_stats: isSharedRecordFlow,
+                        ...visit,
                     });
                     if (!newConsultation) return null;
 
@@ -191,6 +193,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
             }
 
             let detectedType = mode === 'radiography' ? 'Radiography' : 'Consultation';
+            let visit: { appointment_id?: string; waitlist_id?: string } = {};
 
             try {
                 if (!isSharedRecordFlow) {
@@ -199,16 +202,14 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                     
                     // Check if patient has an active appointment first
                     const appointments = await orpcClient.appointments.list({ start, end });
-                    const activeAppt = appointments.find(a => a.patient_id === patientId && ['present', 'booked', 'in_consultation'].includes(a.state));
+                    const eligibleAppointments = appointments.filter(a => a.patient_id === patientId && ['present', 'booked', 'in_consultation'].includes(a.state));
+                    const activeAppt = eligibleAppointments.find(a => a.state === 'in_consultation') || eligibleAppointments[0];
                     
                     const waitlist = await orpcClient.waitlist.list({ start, end });
                      const entry = waitlist.find(w => w.patient_id === patientId && ['waiting', 'in_consultation', 'in_rehabilitation'].includes(w.state));
                     
                     if (activeAppt) {
-                        await orpcClient.appointments.update({
-                            id: activeAppt.id,
-                            updates: { state: 'in_consultation' }
-                        });
+                        visit = { appointment_id: activeAppt.id };
                         if (activeAppt.consultation_type_id) {
                             const types = await orpcClient.consultationTypes.list();
                             const cType = types.find(t => t.id === activeAppt.consultation_type_id);
@@ -216,7 +217,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                             else if (cType?.nature === 'normal') detectedType = 'Consultation';
                         }
                     } else if (entry) {
-                        await orpcClient.waitlist.updateStatus({ id: entry.id, state: 'in_consultation' });
+                        visit = { waitlist_id: entry.id };
                         if (entry.consultation_type_id) {
                             const types = await orpcClient.consultationTypes.list();
                             const cType = types.find(t => t.id === entry.consultation_type_id);
@@ -224,16 +225,18 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                             else if (cType?.nature === 'normal') detectedType = 'Consultation';
                         }
                     } else {
-                        await orpcClient.waitlist.add({
+                        const added = await orpcClient.waitlist.add({
                             patient_id: patientId,
-                            state: 'in_consultation',
+                            state: 'waiting',
                             arrived_at: getLocalISOString(),
                             needs_dilation: false
                         });
+                        visit = { waitlist_id: added.id };
                     }
                 }
             } catch (err) {
                 console.error('Waitlist sync failed:', err);
+                throw err;
             }
 
             const result = await orpcClient.consultations.create({
@@ -242,6 +245,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                 type: detectedType,
                 status: 'pending',
                 exclude_from_stats: isSharedRecordFlow,
+                ...visit,
             });
 
             if (!result) throw new Error("Erreur base de données lors de la création.");
@@ -368,7 +372,8 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
 
     // 3. Finalize/Save Mutation
     const saveMutation = useMutation({
-        mutationFn: async ({ paymentData, finish, leave, abandon }: { paymentData?: any, finish: boolean, leave?: boolean, abandon?: boolean, switching?: boolean }) => {
+        scope: { id: 'consultation-save' },
+        mutationFn: async ({ paymentData, finish, leave, abandon, autosave }: { paymentData?: any, finish: boolean, leave?: boolean, abandon?: boolean, switching?: boolean, autosave?: boolean }) => {
             if (!currentConsultationId) {
                 toast({ title: "Action impossible", description: "Veuillez d'abord créer une consultation pour ce patient.", variant: "destructive" });
                 throw new Error("No active consultation");
@@ -379,13 +384,15 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
 
             // Get standard state
             const state = useConsultationStore.getState();
+            if (state.consultationId !== currentConsultationId || state.patientId !== patientId) throw new Error('La consultation active a changé.');
+            const draft = getConsultationDraft(state);
+            const savedFingerprint = JSON.stringify(draft);
 
             const activeStatus = activeConsultation?.status === 'completed' ? 'completed' : 'pending';
 
             // Payload
             const payload: any = {
-                left_eye: state.leftEye,
-                right_eye: state.rightEye,
+                ...draft,
                 clinical_exam: {
                     ...state.clinicalExam,
                     dilatationRequired: state.dilatationRequired,
@@ -395,28 +402,37 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                 prescription: { treatments: state.prescriptions },
                 documents_data: state.documentOverrides as any,
                 patient_id: patientId,
-                status: abandon ? 'abandoned' : (finish ? 'completed' : activeStatus),
+                ...(!autosave ? { status: abandon ? 'abandoned' : (finish ? 'completed' : activeStatus) } : {}),
 
-                payment: paymentData ? {
+                ...(!autosave && paymentData ? { payment: {
                     amount: paymentData.amount,
                     type: paymentData.status,
                     method: 'cash',
                     consultation_type_id: paymentData.consultationType,
-                } : undefined,
-                exclude_from_stats: abandon ? true : Boolean(activeConsultation?.exclude_from_stats)
+                } } : {}),
+                ...(!autosave ? { exclude_from_stats: abandon ? true : Boolean(activeConsultation?.exclude_from_stats) } : {})
             };
 
-            return await orpcClient.consultations.update({
+            const result = await orpcClient.consultations.update({
                 id: currentConsultationId,
                 updates: payload
             });
+            if (!result?.success) throw new Error('Échec de la sauvegarde de la consultation.');
+            return { ...result, savedConsultationId: currentConsultationId, savedFingerprint };
         },
-        onSuccess: (_, variables) => {
+        onSuccess: (result, variables) => {
+            const current = useConsultationStore.getState();
+            if (current.consultationId === result.savedConsultationId && JSON.stringify(getConsultationDraft(current)) === result.savedFingerprint) {
+                useConsultationStore.setState({ isDirty: false });
+            }
+            if (variables.autosave) {
+                queryClient.invalidateQueries({ queryKey: ['consultations', 'list', patientId] });
+                return;
+            }
             const title = variables.abandon
                 ? "Consultation abandonnée."
                 : variables.finish ? "Consultation terminée." : "Sauvegardée.";
             toast({ title: "Succès", description: title });
-            useConsultationStore.setState({ isDirty: false });
             const shouldExitDashboard = !!onBack && !variables.switching && (variables.finish || variables.leave || variables.abandon || activeConsultation?.status === 'completed');
 
             queryClient.invalidateQueries({ queryKey: ['consultations', 'active', patientId] });
@@ -430,10 +446,18 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
             queryClient.invalidateQueries({ queryKey: ['resume'] });
             if (shouldExitDashboard) onBack();
         },
-        onError: (err: any) => {
+        onError: (err: any, variables) => {
+            if (variables.autosave) return; // Persistent header feedback, not repeated pop-up notifications.
             toast({ title: "Erreur", description: err.message || "Erreur lors de la sauvegarde.", variant: "destructive" });
             console.error('Failed to save consultation:', err);
         }
+    });
+
+    const autosaveStatus = useConsultationAutosave({
+        consultationId: currentConsultationId, patientId,
+        enabled: !!activeConsultation && activeConsultation.status !== 'abandoned' && !isFinishSheetOpen && !pendingConsultationSwitch && !isSwitchingConsultation,
+        isSaving: saveMutation.isPending,
+        save: () => saveMutation.mutateAsync({ finish: false, autosave: true }),
     });
 
     // Check if active consultation date is within Local Today range
@@ -476,6 +500,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
 
     const handleSwitchConsultation = (newConsultation: any) => {
         if (!currentConsultationId || currentConsultationId === newConsultation.id) return;
+        if (isSwitchingConsultation || saveMutation.isPending) return;
 
         if (useConsultationStore.getState().isDirty) {
             setPendingConsultationSwitch(newConsultation);
@@ -496,7 +521,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
             setPendingConsultationSwitch(null);
             navigateToConsultation(consultationToSwitchTo);
         } catch {
-            // Keep the dialog open so the doctor can retry or discard the changes.
+            // Keep the dialog open so the doctor can retry or choose another action.
         } finally {
             setIsSwitchingConsultation(false);
         }
@@ -549,6 +574,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
         consultationData,
         isConsultationLoading,
         saveMutation,
+        autosaveStatus,
         // UI State
         consultationTypes,
         isFinishSheetOpen,

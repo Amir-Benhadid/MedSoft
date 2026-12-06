@@ -189,9 +189,13 @@ export const DocumentUtils = {
 	},
 
 	// Helper: Replace placeholders in text
-	processText: (text: string, printData?: Record<string, string>) => {
+	processText: (text: string, printData?: Record<string, unknown>) => {
 		if (!text || !printData) return text;
 		let processed = text;
+		const value = (key: string, fallback: string) => {
+			const current = printData[key];
+			return current === undefined || current === null || current === '' ? fallback : String(current);
+		};
 	
 		// Handle {{fill ...}} pattern
 		// First check simple keys in printData
@@ -210,17 +214,17 @@ export const DocumentUtils = {
 	
 		// Common replacements based on potentially known patterns:
 		const replacements: Record<string, string> = {
-			'{{fill from EyeData: visualAcuity_OD}}': printData['EyeData.visualAcuity_OD'] || '______',
-			'{{fill from EyeData: visualAcuity_OG}}': printData['EyeData.visualAcuity_OG'] || '______',
-			'{{fill number between 1 and 4}}': printData['retinopathie_stade'] || '___',
-			'{{fill: droit/gauche}}': printData['oeil_droit_gauche'] || '______', // generic side
-			'{{fill age}}': printData['age'] || '___',
-			'{{fill antecedents}}': printData['antecedents'] || '____________________',
-			'{{fill date}}': printData['date_reprise'] || '___/___/______',
-			'{{fill indication}}': printData['indication'] || '____________________',
-			'{{fill: droite/gauche}}': printData['cote_droite_gauche'] || '______',
-			'(voir diagnostic)': printData['diagnostic'] ? `(${printData['diagnostic']})` : '(voir diagnostic)',
-			'(voir ATCD)': printData['ATCD'] ? `(${printData['ATCD']})` : '(voir ATCD)',
+			'{{fill from EyeData: visualAcuity_OD}}': value('EyeData.visualAcuity_OD', '______'),
+			'{{fill from EyeData: visualAcuity_OG}}': value('EyeData.visualAcuity_OG', '______'),
+			'{{fill number between 1 and 4}}': value('retinopathie_stade', '___'),
+			'{{fill: droit/gauche}}': value('oeil_droit_gauche', '______'), // generic side
+			'{{fill age}}': value('age', '___'),
+			'{{fill antecedents}}': value('antecedents', '____________________'),
+			'{{fill date}}': value('date_reprise', '___/___/______'),
+			'{{fill indication}}': value('indication', '____________________'),
+			'{{fill: droite/gauche}}': value('cote_droite_gauche', '______'),
+			'(voir diagnostic)': printData['diagnostic'] ? `(${String(printData['diagnostic'])})` : '(voir diagnostic)',
+			'(voir ATCD)': printData['ATCD'] ? `(${String(printData['ATCD'])})` : '(voir ATCD)',
 		};
 	
 		// Apply known replacements
@@ -234,7 +238,7 @@ export const DocumentUtils = {
 			Object.keys(printData).forEach(key => {
 				const bracketPattern = `{{${key}}}`;
 				if (processed.includes(bracketPattern)) {
-					processed = processed.split(bracketPattern).join(printData[key]);
+					processed = processed.split(bracketPattern).join(String(printData[key] ?? ''));
 				}
 			});
 		}

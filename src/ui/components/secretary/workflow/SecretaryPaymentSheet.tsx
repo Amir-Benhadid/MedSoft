@@ -38,7 +38,11 @@ export function SecretaryPaymentSheet({
         consultationTypes,
         selectedTypeId,
         setSelectedTypeId,
-        isInvoiceMissing
+        isInvoiceMissing,
+        blockedReason,
+        hasPendingRequest,
+        canPay,
+        isStandaloneSecretary
     } = useSecretaryPaymentLogic({
         patientId,
         isOpen,
@@ -49,7 +53,7 @@ export function SecretaryPaymentSheet({
     });
 
     return (
-        <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <Sheet open={isOpen} onOpenChange={(open) => !open && !payMutation.isPending && onClose()}>
             <SheetContent className="w-full sm:max-w-[540px] flex flex-col p-0 gap-0 border-l shadow-2xl">
                 <SheetHeader className="px-4 py-3 border-b bg-white shrink-0">
                     <SheetTitle className="flex items-center gap-2 text-base font-semibold text-slate-800">
@@ -70,6 +74,10 @@ export function SecretaryPaymentSheet({
                     <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50">
                         <PatientDebtSummary patientId={patientId} variant="prominent" />
 
+                        {blockedReason && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{blockedReason}</p>}
+                        {hasPendingRequest && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Paiement en attente de confirmation. Réessayez pour vérifier le même encaissement sans le compter deux fois.</p>}
+
+                        {(!blockedReason || isStandaloneSecretary) && (
                         <PaymentDetailsSection
                             amountToPay={amountToPay}
                             setAmountToPay={setAmountToPay}
@@ -81,7 +89,10 @@ export function SecretaryPaymentSheet({
                             selectedTypeId={selectedTypeId}
                             setSelectedTypeId={setSelectedTypeId}
                             isInvoiceMissing={isInvoiceMissing}
+                            disabled={hasPendingRequest || payMutation.isPending}
+                            pendingVerification={hasPendingRequest}
                         />
+                        )}
 
                         <Separator className="bg-slate-200" />
 
@@ -90,12 +101,13 @@ export function SecretaryPaymentSheet({
                 )}
 
                 <SheetFooter className="px-4 py-3 bg-white border-t shrink-0 flex gap-2">
-                    <Button variant="outline" onClick={onClose} className="flex-1 h-9 text-slate-600 border-slate-200 hover:bg-slate-50 font-medium">
+                    <Button variant="outline" disabled={payMutation.isPending} onClick={onClose} className="flex-1 h-9 text-slate-600 border-slate-200 hover:bg-slate-50 font-medium">
                         Annuler
                     </Button>
                     <Button
                         onClick={() => payMutation.mutate()}
-                        disabled={isLoading || payMutation.isPending}
+                        disabled={(isLoading && !hasPendingRequest) || payMutation.isPending || !canPay}
+                        aria-busy={payMutation.isPending}
                         className={`flex-[2] h-9 font-semibold text-sm active:scale-[0.98] transition-all ${
                             paymentStatus === 'creance'
                                 ? 'bg-amber-600 hover:bg-amber-700 text-white'
@@ -104,7 +116,7 @@ export function SecretaryPaymentSheet({
                     >
                         {payMutation.isPending ? (
                             <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                        ) : paymentStatus === 'creance' ? (
+                        ) : hasPendingRequest ? 'Vérifier le paiement' : paymentStatus === 'creance' ? (
                             <>
                                 <span className="mr-1.5">⚠️</span>
                                 Valider Créance

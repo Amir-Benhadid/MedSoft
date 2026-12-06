@@ -10,6 +10,7 @@ import { app } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { randomUUID } from 'crypto';
+import { migrateVisitBilling } from './visit-workflow.js';
 
 /**
  * Application configuration interface.
@@ -721,6 +722,7 @@ function runMigrations(db: Database.Database, config: AppConfig) {
 	addDocumentsDataColumn(db);
 	addEyeToDilationsSchema(db);
 	addExcludeFromStatsToConsultations(db);
+	if (!isSecretary) migrateVisitBilling(db);
 }
 
 function addEyeToDilationsSchema(db: Database.Database) {

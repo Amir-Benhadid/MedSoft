@@ -9,8 +9,27 @@ import { os } from '@orpc/server';
 import { z } from 'zod';
 import { InvoiceRepository } from '../../db/repositories/invoice.repository.js';
 import { broadcastChange } from '../../lib/broadcast.js';
+import { RecordVisitPaymentSchema, VisitPaymentRejected } from '../../db/schemas/visit-billing.schema.js';
 
 export const invoicesRouter = os.router({
+    recordVisitPayment: os
+        .input(RecordVisitPaymentSchema)
+        .handler(async ({ input }) => {
+            // executeORPC invokes handlers directly, so validate inside the repository too.
+            let result;
+            try {
+                result = new InvoiceRepository().recordVisitPayment(input);
+            } catch (error) {
+                if (error instanceof VisitPaymentRejected || error instanceof z.ZodError) {
+                    return { success: false as const, error: error.message };
+                }
+                throw error;
+            }
+            broadcastChange('invoices');
+            broadcastChange('appointments');
+            broadcastChange('waitlist');
+            return result;
+        }),
     /**
      * Gets an invoice by consultation ID.
      *
@@ -66,6 +85,7 @@ export const invoicesRouter = os.router({
         .handler(async ({ input }) => {
             const repo = new InvoiceRepository();
             const success = repo.update(input.id, input.updates);
+            if (!success) throw new Error('Échec de la mise à jour de la facture.');
             if (success) {
                 broadcastChange('invoices');
             }
@@ -83,6 +103,7 @@ export const invoicesRouter = os.router({
         .handler(async ({ input }) => {
             const repo = new InvoiceRepository();
             const success = repo.markAsPaid(input.id);
+            if (!success) throw new Error('Échec de la mise à jour de la facture.');
             if (success) {
                 broadcastChange('invoices');
             }

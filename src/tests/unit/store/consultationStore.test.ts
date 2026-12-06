@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act } from '@testing-library/react';
-import { useConsultationStore, formatNumberWithSign, mergeTags } from '@/ui/store/consultationStore';
+import { useConsultationStore, formatNumberWithSign, mergeTags, runSyncDocuments } from '@/ui/store/consultationStore';
 
 // ─── Mock lentilleService ───────────────────────────────────────────────────
 vi.mock('@/ui/services/LentilleService', () => ({
@@ -412,7 +412,7 @@ describe('consultationStore – document overrides', () => {
             useConsultationStore.getState().setDocumentOverride('report', { title: 'Original' });
             useConsultationStore.getState().updateDocumentOverride('report', 'title', 'Updated');
         });
-        expect(useConsultationStore.getState().documentOverrides.report.title).toBe('Updated');
+        expect(useConsultationStore.getState().documentOverrides.report?.title).toBe('Updated');
     });
 
     it('updateDocumentOverride preserves other fields in the document', () => {
@@ -421,8 +421,8 @@ describe('consultationStore – document overrides', () => {
             useConsultationStore.getState().updateDocumentOverride('report', 'title', 'New');
         });
         const doc = useConsultationStore.getState().documentOverrides.report;
-        expect(doc.title).toBe('New');
-        expect(doc.body).toBe('B');
+        expect(doc?.title).toBe('New');
+        expect(doc?.body).toBe('B');
     });
 });
 
@@ -458,6 +458,13 @@ describe('consultationStore – reset', () => {
 // 11. Store – loadConsultation
 // ═══════════════════════════════════════════════════════════════════════════════
 describe('consultationStore – loadConsultation', () => {
+    it('does not overwrite saved document overrides when autosave flushes an untouched source', () => {
+        useConsultationStore.getState().loadConsultation({ id: 'c1', patient_id: 'p1', left_eye: { sph: '-1.00' }, documents_data: {
+            unifiedDocumentsState: { printStates: { printGlassesData: { leftEye: { sph: '-1.25' }, rightEye: {} } } },
+        } });
+        runSyncDocuments();
+        expect(useConsultationStore.getState().documentOverrides.unifiedDocumentsState?.printStates?.printGlassesData?.leftEye.sph).toBe('-1.25');
+    });
     beforeEach(resetStore);
 
     const mockConsultation = {
@@ -490,7 +497,7 @@ describe('consultationStore – loadConsultation', () => {
         expect(state.prescriptions).toHaveLength(1);
         expect(state.prescriptions[0].name).toBe('Timolol');
         expect(state.dilatationRequired).toBe(true);
-        expect(state.documentOverrides.report.title).toBe('Rapport');
+        expect(state.documentOverrides.report?.title).toBe('Rapport');
     });
 
     it('handles missing left_eye/right_eye gracefully with defaults', () => {
