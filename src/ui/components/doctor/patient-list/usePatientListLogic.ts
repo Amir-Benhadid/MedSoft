@@ -5,6 +5,8 @@ import { useWaitlist } from '@/ui/hooks/useWaitlist';
 import { format } from 'date-fns';
 import { UnifiedPatientItem } from './types';
 
+const COMPLETED_STATUSES: string[] = ['completed', 'paid', 'creance'];
+
 export function usePatientListLogic() {
     const [selectedDate] = useState(new Date());
     const [searchTerm, setSearchTerm] = useState('');
@@ -104,9 +106,9 @@ export function usePatientListLogic() {
             matchesFilter = ['waiting', 'in_consultation'].includes(item.status);
         }
 
-        // "Prévus" (All) - Everything today
+        // "Prévus" - Booked but not yet arrived (present and finished patients have their own tabs)
         if (activeFilter === 'all') {
-            matchesFilter = !['cancelled'].includes(item.status);
+            matchesFilter = item.status === 'booked';
         }
 
         // "En Attente" - Strictly waiting
@@ -114,9 +116,9 @@ export function usePatientListLogic() {
             matchesFilter = item.status === 'waiting';
         }
 
-        // "Termine" - Completed consultation states
+        // "Terminés" - Completed consultation states
         if (activeFilter === 'completed') {
-            matchesFilter = ['completed', 'paid', 'creance'].includes(item.status);
+            matchesFilter = COMPLETED_STATUSES.includes(item.status);
         }
 
         return matchesSearch && matchesFilter;
@@ -125,6 +127,8 @@ export function usePatientListLogic() {
     return {
         filteredList,
         unifiedList,
+        plannedCount: unifiedList.filter(item => item.status === 'booked').length,
+        completedCount: unifiedList.filter(item => COMPLETED_STATUSES.includes(item.status)).length,
         stats,
         isStatsLoading,
         isWaitlistLoading,

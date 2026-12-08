@@ -92,11 +92,13 @@ export class PatientRepository {
      * @returns Array of matching patients (limited to 50 results)
      */
     search(term: string): PatientSearchResult[] {
-        const tokens = term.trim().split(/\s+/);
+        const tokens = term.trim().split(/\s+/).filter(Boolean);
         if (tokens.length === 0) return [];
 
         let query = `SELECT * FROM patients WHERE 1=1`;
         const params: any[] = [];
+        const relevance: string[] = [];
+        const relevanceParams: string[] = [];
 
         // Map French and English month names/abbreviations to digits
         const months: Record<string, string> = {
@@ -168,9 +170,21 @@ export class PatientRepository {
 
             query += ` AND (${conditions.join(' OR ')})`;
             params.push(...tokenParams);
+
+            // Keep typo-tolerant matching, but prefer literal name matches.
+            // Score every token so first-name/surname input order does not matter.
+            relevance.push(`CASE
+                WHEN lower(name) = ? OR lower(surname) = ? THEN 0
+                WHEN instr(lower(name), ?) = 1 OR instr(lower(surname), ?) = 1 THEN 1
+                WHEN instr(lower(name), ?) > 0 OR instr(lower(surname), ?) > 0 THEN 2
+                ELSE 3
+            END`);
+            relevanceParams.push(lowerToken, lowerToken, lowerToken, lowerToken, lowerToken, lowerToken);
         }
 
-        query += ` ORDER BY surname ASC, name ASC LIMIT 50`;
+        // Rank in SQL before LIMIT, or good matches may be excluded entirely.
+        query += ` ORDER BY (${relevance.join(' + ')}) ASC, surname ASC, name ASC, id ASC LIMIT 50`;
+        params.push(...relevanceParams);
 
         const rows = this.db.prepare(query).all(...params) as any[];
         return rows.map(row => ({

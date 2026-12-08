@@ -1,4 +1,4 @@
-import { Calendar, UserPlus, Activity, Search } from 'lucide-react';
+import { Calendar, UserPlus, Clock, CheckCircle2, Search } from 'lucide-react';
 import { Skeleton } from '@/ui/components/ui/skeleton';
 import { Button } from '@/ui/components/ui/button';
 import { Input } from '@/ui/components/ui/input';
@@ -6,6 +6,8 @@ import { cn } from '@/ui/lib/utils';
 
 interface DoctorStatsHeaderProps {
     stats: any;
+    plannedCount: number;
+    completedCount: number;
     isLoading: boolean;
     patientCount: number;
     activeFilter: 'all' | 'present' | 'waiting' | 'completed';
@@ -16,6 +18,8 @@ interface DoctorStatsHeaderProps {
 
 export default function DoctorStatsHeader({
     stats,
+    plannedCount,
+    completedCount,
     isLoading,
     patientCount,
     activeFilter,
@@ -23,6 +27,7 @@ export default function DoctorStatsHeader({
     searchTerm,
     onSearchChange
 }: DoctorStatsHeaderProps) {
+    // KPIs and filter tabs share one order: Présents, En attente, Prévus, Terminés.
     const statItems = [
         {
             label: 'Présents',
@@ -32,26 +37,33 @@ export default function DoctorStatsHeader({
             bg: 'bg-violet-500/10'
         },
         {
-            label: 'Total Prévus',
-            value: stats?.totalAppointments || 0,
+            label: 'En attente',
+            value: stats?.patientsWaiting || 0,
+            icon: Clock,
+            color: 'text-amber-600',
+            bg: 'bg-amber-500/10'
+        },
+        {
+            label: 'Prévus',
+            value: plannedCount,
             icon: Calendar,
             color: 'text-slate-600',
             bg: 'bg-slate-100'
         },
         {
-            label: 'Consultation',
-            value: stats?.patientsInConsultation || 0,
-            icon: Activity,
+            label: 'Terminés',
+            value: completedCount,
+            icon: CheckCircle2,
             color: 'text-emerald-600',
             bg: 'bg-emerald-500/10'
-        },
-        {
-            label: 'Waitlist',
-            value: stats?.patientsWaiting || 0,
-            icon: Activity,
-            color: 'text-amber-600',
-            bg: 'bg-amber-500/10'
         }
+    ];
+
+    const filterTabs: Array<{ filter: DoctorStatsHeaderProps['activeFilter']; label: string; active: string; idle: string }> = [
+        { filter: 'present', label: 'Présents', active: 'bg-violet-600 text-white border-violet-600 shadow-sm', idle: 'hover:bg-violet-50 hover:text-violet-700' },
+        { filter: 'waiting', label: 'En Attente', active: 'bg-amber-500 text-white border-amber-500 shadow-sm', idle: 'hover:bg-amber-50 hover:text-amber-700' },
+        { filter: 'all', label: 'Prévus', active: 'bg-slate-800 text-white border-slate-800 shadow-sm', idle: 'hover:bg-slate-50 hover:text-slate-700' },
+        { filter: 'completed', label: 'Terminés', active: 'bg-emerald-600 text-white border-emerald-600 shadow-sm', idle: 'hover:bg-emerald-50 hover:text-emerald-700' },
     ];
 
     return (
@@ -125,58 +137,20 @@ export default function DoctorStatsHeader({
 
             {/* Filter Tabs */}
             <div className="px-4 flex gap-1">
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onFilterChange('present')}
-                    className={cn(
-                        "flex-1 h-8 text-[10px] uppercase font-bold tracking-wider rounded-lg transition-all border",
-                        activeFilter === 'present'
-                            ? "bg-violet-600 text-white border-violet-600 shadow-sm"
-                            : "bg-white text-slate-500 border-slate-200 hover:bg-violet-50 hover:text-violet-700"
-                    )}
-                >
-                    Présents
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onFilterChange('all')}
-                    className={cn(
-                        "flex-1 h-8 text-[10px] uppercase font-bold tracking-wider rounded-lg transition-all border",
-                        activeFilter === 'all'
-                            ? "bg-slate-800 text-white border-slate-800 shadow-sm"
-                            : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"
-                    )}
-                >
-                    Prévus
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onFilterChange('completed')}
-                    className={cn(
-                        "flex-1 h-8 text-[10px] uppercase font-bold tracking-wider rounded-lg transition-all border",
-                        activeFilter === 'completed'
-                            ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                            : "bg-white text-slate-500 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700"
-                    )}
-                >
-                    Termine
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onFilterChange('waiting')}
-                    className={cn(
-                        "flex-1 h-8 text-[10px] uppercase font-bold tracking-wider rounded-lg transition-all border",
-                        activeFilter === 'waiting'
-                            ? "bg-amber-500 text-white border-amber-500 shadow-sm"
-                            : "bg-white text-slate-500 border-slate-200 hover:bg-amber-50 hover:text-amber-700"
-                    )}
-                >
-                    En Attente
-                </Button>
+                {filterTabs.map(tab => (
+                    <Button
+                        key={tab.filter}
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onFilterChange(tab.filter)}
+                        className={cn(
+                            "flex-1 h-8 text-[10px] uppercase font-bold tracking-wider rounded-lg transition-all border",
+                            activeFilter === tab.filter ? tab.active : cn("bg-white text-slate-500 border-slate-200", tab.idle)
+                        )}
+                    >
+                        {tab.label}
+                    </Button>
+                ))}
             </div>
         </div>
     );

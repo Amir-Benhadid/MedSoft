@@ -89,6 +89,39 @@ test('doctor list displays check-in time, not appointment time', async ({ page }
     await expect(page.getByText('08:00', { exact: true })).toHaveCount(0);
 });
 
+for (const width of [390, 1280, 1920]) {
+    test(`history drawer has responsive width and no gray backdrop at ${width}px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+        page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+        await installFixture(page);
+        await page.goto(`${baseURL}/doctor?window=main&patientId=workflow-p1&consultationId=workflow-c1&action=consultation`);
+
+        const history = page.getByRole('dialog', { name: 'Historique', exact: true });
+        await expect(history).toBeVisible();
+        const expectedWidth = width >= 1024 ? width / 2 : width;
+        await expect.poll(async () => (await history.boundingBox())?.width).toBe(expectedWidth);
+        const overlay = page.locator('.fixed.inset-0[data-state="open"]');
+        await expect(overlay).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(history.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+        expect(await history.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+        await page.screenshot({ path: testInfo.outputPath(`history-${width}.png`), fullPage: true });
+
+        await page.keyboard.press('Tab');
+        expect(await history.evaluate(element => element.contains(document.activeElement))).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect(history).not.toBeVisible();
+        const trigger = page.getByTitle('Historique des consultations', { exact: true });
+        await trigger.click();
+        await expect(history).toBeVisible();
+        await history.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(history).not.toBeVisible();
+        await expect(trigger).toBeFocused();
+        expect(errors).toEqual([]);
+    });
+}
+
 for (const width of [1280, 1920]) {
     test(`multiple optical choices autosave and appear in the document preview at ${width}px`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 1080 });
@@ -124,5 +157,63 @@ for (const width of [1280, 1920]) {
         await expect(page.getByRole('status').filter({ hasText: /^Enregistré$/ })).toBeVisible();
         await page.screenshot({ path: testInfo.outputPath(`doctor-contacts-${width}.png`), fullPage: true });
         expect(errors).toEqual([]);
+    });
+}
+
+test('custom bilan exams appear in the preview and Divers previews only in the preview pane', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await installFixture(page);
+    await page.goto(`${baseURL}/doctor?window=main&patientId=workflow-p1&consultationId=workflow-c1&action=consultation`);
+    await expect(page.getByRole('heading', { name: 'Historique', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Documents suivants', exact: true }).click();
+    await page.getByRole('button', { name: 'Bilans', exact: true }).click();
+    const customExam = page.getByPlaceholder('Ajouter un examen personnalisé...');
+    await expect(customExam).toHaveCount(1); // Wait for the tab transition to finish.
+    await customExam.fill('Dosage vitamine D');
+    await expect(customExam).toHaveValue('Dosage vitamine D');
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    // Once in the form list and once in the preview pane.
+    await expect(page.getByText('Dosage vitamine D', { exact: true })).toHaveCount(2);
+    await page.screenshot({ path: testInfo.outputPath('bilan-custom-preview.png') });
+
+    await page.getByRole('button', { name: 'Divers', exact: true }).click();
+    await page.getByText('BILAN CARDIO VASCULAIRE', { exact: true }).click();
+    await expect(page.getByText(/^Je vous adresse le\(la\) patient/)).toHaveCount(1);
+    await expect(page.getByText('Aperçu du contenu', { exact: true })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('divers-single-preview.png') });
+    expect(errors).toEqual([]);
+});
+
+for (const width of [390, 1440]) {
+    test(`history lists past diagnostics next to treatments at ${width}px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        await installFixture(page, true);
+        await page.addInitScript(() => {
+            // Medications typed in the Ordonnance tab (newest first, as the form stores them).
+            const api = (window as unknown as { electronAPI: { invoke: (channel: string, request: { procedure: string }) => Promise<{ data: unknown }> } }).electronAPI;
+            const invoke = api.invoke;
+            api.invoke = async (channel, request) => {
+                const response = await invoke(channel, request);
+                if (request.procedure === 'consultations.listByPatient') {
+                    for (const c of response.data as Array<Record<string, unknown>>) c.documents_data = { ...(c.documents_data as object), unifiedDocumentsState: { printStates: { printPrescriptionData: { treatments: [
+                        { name: 'TOBRADEX', strength: '0,3%', dosage: '1 goutte', frequency: { value: 3, unit: 'fois par jour' }, duration: { value: 7, unit: 'jours' } },
+                        { name: 'VITAPOS', dosage: '1 application', frequency: { value: 1, unit: 'le soir' }, duration: { value: 1, unit: 'mois' } },
+                    ] } } } };
+                }
+                return response;
+            };
+        });
+        await page.goto(`${baseURL}/doctor?window=main&patientId=workflow-p1&consultationId=workflow-c1&action=consultation`);
+        const history = page.getByRole('dialog', { name: 'Historique', exact: true });
+        await expect(history.getByRole('heading', { name: 'Diagnostics', exact: true })).toBeVisible();
+        await expect(history.getByText('VITAPOS · TOBRADEX', { exact: true })).toBeVisible();
+        await expect(history.getByRole('heading', { name: 'Traitements', exact: true })).toBeVisible();
+        await expect(history.getByText('ORIGINAL_CONCLUSION', { exact: true })).toBeVisible();
+        await expect.poll(async () => (await history.boundingBox())?.x).toBe(0); // Slide-in finished.
+        await page.screenshot({ path: testInfo.outputPath(`history-diagnostics-${width}.png`) });
     });
 }

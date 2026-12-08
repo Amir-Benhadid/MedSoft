@@ -18,6 +18,8 @@ export default function DoctorPatientListContent({ onSelectPatient, selectedPati
     const {
         filteredList,
         unifiedList,
+        plannedCount,
+        completedCount,
         stats,
         isStatsLoading,
         isWaitlistLoading,
@@ -118,6 +120,8 @@ export default function DoctorPatientListContent({ onSelectPatient, selectedPati
                 {/* 3. HEADER WITH STATS */}
                 <DoctorStatsHeader
                     stats={stats}
+                    plannedCount={plannedCount}
+                    completedCount={completedCount}
                     isLoading={isStatsLoading}
                     patientCount={filteredList.length}
                     activeFilter={activeFilter}

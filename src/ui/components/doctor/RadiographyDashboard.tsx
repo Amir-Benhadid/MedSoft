@@ -43,6 +43,7 @@ export default function RadiographyDashboard({ patientId, consultationId, onBack
         history,
         currentConsultationId,
         currentConsultationStatus,
+        currentConsultationDate,
         isExcludedFromStats,
         handleSwitchConsultation,
         pendingConsultationSwitch,
@@ -152,7 +153,7 @@ export default function RadiographyDashboard({ patientId, consultationId, onBack
                     {/* Patient Info Card (Top) */}
                     <div className="flex-none border-b border-slate-200/50 bg-slate-50/50 overflow-hidden flex flex-col shrink-0">
                         <div style={{ paddingInline: 'var(--dash-p)', paddingBlock: 'calc(var(--dash-gap) / 2)' }}>
-                            <PatientInfoCard readOnly={false} />
+                            <PatientInfoCard readOnly={false} consultationDate={currentConsultationDate} />
                         </div>
                     </div>
 

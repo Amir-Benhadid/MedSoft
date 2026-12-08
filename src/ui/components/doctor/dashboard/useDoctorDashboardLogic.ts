@@ -581,6 +581,7 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
         setIsFinishSheetOpen,
         currentConsultationId,
         currentConsultationStatus: activeConsultation?.status,
+        currentConsultationDate: activeConsultation?.date as string | undefined,
         isExcludedFromStats: Boolean(activeConsultation?.exclude_from_stats),
         // History Props
         isHistoryOpen,

@@ -6,6 +6,7 @@ import { OptimizedInput, OptimizedTextarea } from "@/ui/components/ui/optimized-
 import { useConsultationStore } from "@/ui/store/consultationStore";
 import { User, Calendar, Mail, Eye, Info, Maximize2, FileEdit, CheckCircle2 } from "lucide-react";
 import { cn } from "@/ui/lib/utils";
+import { formatDateDisplay } from "@/ui/lib/time";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/ui/components/ui/dialog';
 import { Button } from '@/ui/components/ui/button';
 import { Textarea } from '@/ui/components/ui/textarea';
@@ -14,9 +15,10 @@ import { SmartMultiSelectInput } from '@/ui/components/shared/SmartMultiSelectIn
 
 interface PatientInfoCardProps {
     readOnly?: boolean;
+    consultationDate?: string;
 }
 
-function PatientInfoCard({ readOnly }: PatientInfoCardProps) {
+function PatientInfoCard({ readOnly, consultationDate }: PatientInfoCardProps) {
     const patient = useConsultationStore(state => state.patient);
     const clinicalExam = useConsultationStore(state => state.clinicalExam);
     const updateClinicalExamField = useConsultationStore(state => state.updateClinicalExamField);
@@ -60,8 +62,8 @@ function PatientInfoCard({ readOnly }: PatientInfoCardProps) {
             <div className="flex-1 flex flex-col" style={{ padding: 'var(--dash-p)', gap: 'var(--dash-gap)' }}>
                 {/* Row 1: Patient Details */}
                 <div
-                    className="flex items-center bg-white/70 backdrop-blur-sm rounded-lg border border-blue-100 shadow-sm"
-                    style={{ gap: 'var(--dash-gap)', paddingInline: 'var(--dash-p)', paddingBlock: 'calc(var(--dash-gap) / 2)' }}
+                    className="flex items-center"
+                    style={{ gap: 'var(--dash-gap)', paddingInline: 'calc(var(--dash-p) / 2)' }}
                 >
                     <div
                         className="bg-indigo-50 rounded-full ring-1 ring-indigo-100 flex items-center justify-center shrink-0"
@@ -69,17 +71,22 @@ function PatientInfoCard({ readOnly }: PatientInfoCardProps) {
                     >
                         <User className="text-indigo-600" style={{ width: 'calc(var(--dash-h) * 0.45)', height: 'calc(var(--dash-h) * 0.45)' }} />
                     </div>
-                    <div className="flex items-baseline" style={{ gap: 'calc(var(--dash-gap) / 2)' }}>
-                        <h2 className="font-bold text-slate-800" style={{ fontSize: 'calc(var(--dash-label) + 2px)' }}>
-                            {patient?.surname}{"   "}{patient?.name}
-                        </h2>
-                        <span className="font-bold text-slate-400" style={{ fontSize: 'var(--dash-label)' }}>
-                            {age}
-                        </span>
+                    <h2 className="font-bold text-slate-800 truncate min-w-0" style={{ fontSize: 'calc(var(--dash-label) + 8px)' }}>
+                        {patient?.surname}{"   "}{patient?.name}
+                    </h2>
+                    {/* Age and consultation date share the remaining width evenly. */}
+                    <div className="flex flex-1 items-center justify-around font-semibold text-slate-500" style={{ gap: 'var(--dash-gap)', fontSize: 'calc(var(--dash-label) + 4px)' }}>
+                        <span>{age}</span>
+                        {consultationDate && (
+                            <span className="flex items-center" style={{ gap: 'calc(var(--dash-gap) / 3)' }} title="Date de la consultation">
+                                <Calendar className="w-4 h-4 text-slate-400" />
+                                {formatDateDisplay(consultationDate)}
+                            </span>
+                        )}
                     </div>
 
                     {patient?.email && (
-                        <div className="flex items-center ml-auto text-slate-400" style={{ gap: 'calc(var(--dash-gap) / 2)', fontSize: 'calc(var(--dash-label) - 1px)' }}>
+                        <div className="flex items-center text-slate-400" style={{ gap: 'calc(var(--dash-gap) / 2)', fontSize: 'calc(var(--dash-label) - 1px)' }}>
                             <Mail className="w-3 h-3 2xl:w-3.5 2xl:h-3.5" />
                             <span className="font-medium">{patient.email}</span>
                         </div>

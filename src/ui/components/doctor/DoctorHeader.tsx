@@ -11,7 +11,7 @@ import {
     AlertDialogTrigger,
 } from "@/ui/components/ui/alert-dialog";
 import {
-    Stethoscope,
+    Eye,
     Calendar,
     Users,
     FileText,
@@ -126,7 +126,7 @@ export default function DoctorHeader({ currentTab = 'patients', onTabChange }: D
                         </div>
                     ) : (
                         <div className="w-10 h-10 bg-blue-50 border-2 border-blue-600 rounded-xl flex items-center justify-center shadow-sm">
-                            <Stethoscope className="h-5 w-5 text-blue-600" />
+                            <Eye className="h-5 w-5 text-blue-600" />
                         </div>
                     )}
                     <div>

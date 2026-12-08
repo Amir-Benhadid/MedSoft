@@ -136,7 +136,9 @@ export const useDocumentsState = ({
     const pStates = unified.printStates || {};
 
     const createSetter = (key: string, isPrintState: boolean, legacyKey?: keyof import('@/ui/types/documentOverrides').DocumentOverrides, defaultValue?: any) => (updater: any) => {
-        const safePrev = documentOverrides.unifiedDocumentsState || {};
+        // Read the live store, not this render's snapshot: back-to-back setters (e.g. add a custom
+        // bilan exam, then clear its input) would otherwise overwrite each other's updates.
+        const safePrev = useConsultationStore.getState().documentOverrides.unifiedDocumentsState || {};
         const currentState = isPrintState ? (safePrev.printStates?.[key] || defaultValue || {}) : (safePrev[key] || defaultValue || {});
         const newState = typeof updater === 'function' ? updater(currentState) : updater;
 

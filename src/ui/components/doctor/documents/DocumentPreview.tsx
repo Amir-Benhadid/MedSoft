@@ -19,6 +19,15 @@ interface DocumentPreviewProps {
     activeDocTab: string;
 }
 
+/** Doctor-added exams, rendered like the PDF (which appends them after the standard ones). */
+const CustomBilanFields = ({ fields }: { fields?: string[] }) => (
+    <>
+        {fields?.map((field, index) => (
+            <p key={`${field}-${index}`} className="text-xs mb-2 font-semibold">{field}</p>
+        ))}
+    </>
+);
+
 /**
  * DocumentPreview component implementation
  * 
@@ -86,6 +95,7 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
                                 {bilanFields?.bilanPreOp.ecgCardiologie && (
                                     <p className="text-xs mb-2 font-semibold">ECG / Avis de cardiologie</p>
                                 )}
+                            <CustomBilanFields fields={bilanFields?.bilanPreOp.customFields} />
                             </CardContent>
                         </Card>
                     </div>
@@ -110,6 +120,7 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
                                 {bilanFields?.bilanDiabete.triglycerides && (
                                     <p className="text-xs mb-2 font-semibold">Triglycérides</p>
                                 )}
+                            <CustomBilanFields fields={bilanFields?.bilanDiabete.customFields} />
                             </CardContent>
                         </Card>
                     </div>
@@ -134,6 +145,7 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
                                 {bilanFields?.bilanInflammatoire.electrophorese && (
                                     <p className="text-xs mb-2 font-semibold">Électrophorèse</p>
                                 )}
+                            <CustomBilanFields fields={bilanFields?.bilanInflammatoire.customFields} />
                             </CardContent>
                         </Card>
                     </div>
@@ -173,6 +185,7 @@ const DocumentPreview: React.FC<DocumentPreviewProps> = ({ activeDocTab }) => {
                                 {bilanFields?.bilanUveite.radioThorax && (
                                     <p className="text-xs mb-2 font-semibold">Radio de thorax</p>
                                 )}
+                            <CustomBilanFields fields={bilanFields?.bilanUveite.customFields} />
                             </CardContent>
                         </Card>
                     </div>

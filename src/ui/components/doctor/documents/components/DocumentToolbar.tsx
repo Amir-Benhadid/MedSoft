@@ -87,6 +87,7 @@ export const DocumentToolbar: React.FC<DocumentToolbarProps> = ({
                         size="icon"
                         className="h-6 w-6 rounded-md hover:bg-primary/10 hover:text-primary transition-all"
                         onClick={() => setPage((p) => Math.max(0, p - 1))}
+                        aria-label="Documents précédents"
                         disabled={page === 0}
                     >
                         <ChevronLeft className="h-4 w-4" />
@@ -96,6 +97,7 @@ export const DocumentToolbar: React.FC<DocumentToolbarProps> = ({
                         size="icon"
                         className="h-6 w-6 rounded-md hover:bg-primary/10 hover:text-primary transition-all"
                         onClick={() => setPage((p) => Math.min(1, p + 1))}
+                        aria-label="Documents suivants"
                         disabled={page === 1}
                     >
                         <ChevronRight className="h-4 w-4" />

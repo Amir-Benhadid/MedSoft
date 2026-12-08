@@ -328,26 +328,6 @@ const MedicalRecordDocument: React.FC<MedicalRecordDocumentProps> = ({
 					)}
 				</div>
 			</div>
-
-			{/* Preview Box - Simple text representation */}
-			<div className="bg-slate-50/50 rounded-lg p-3 border border-slate-200/60 shadow-sm">
-				<h4 className="font-bold text-[10px] text-slate-400 uppercase tracking-wider mb-2 border-b border-slate-200/50 pb-1">
-					Aperçu du contenu
-				</h4>
-				<div className="text-xs text-slate-600 leading-relaxed space-y-2 font-serif">
-					{medicalRecord.header && <p>{DocumentUtils.processText(medicalRecord.header, printData)}</p>}
-					{medicalRecord.body && <p>{DocumentUtils.processText(medicalRecord.body, printData)}</p>}
-					{medicalRecord.exam && (
-						<ul className="list-disc pl-4 space-y-1">
-							{medicalRecord.exam.items.map((item, i) => (
-								<li key={i}>{DocumentUtils.processText(item, printData)}</li>
-							))}
-						</ul>
-					)}
-					{medicalRecord.conclusion && <p className="font-bold">{medicalRecord.conclusion}</p>}
-					{medicalRecord.legal_note && <p className="italic text-[10px]">{medicalRecord.legal_note}</p>}
-				</div>
-			</div>
 		</div>
 	);
 };
