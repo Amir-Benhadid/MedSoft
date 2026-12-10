@@ -276,6 +276,28 @@ export class ConsultationRepository {
     }
 
     /**
+     * Moves the visit linked to a pending consultation into consultation.
+     * Used when the doctor opens a consultation the secretary pre-filled.
+     *
+     * @param id - Consultation ID
+     * @returns true if the visit state changed
+     */
+    startVisit(id: string): boolean {
+        if (!this.hasTable('consultations')) return false;
+        const row = this.db.prepare('SELECT * FROM consultations WHERE id = ?').get(id) as any;
+        if (!row || row.status !== 'pending' || row.exclude_from_stats) return false;
+
+        const visit = findSchedulingVisit(this.db, row);
+        if (!visit || !['booked', 'present', 'waiting'].includes(visit.state)) return false;
+
+        this.db.transaction(() => {
+            linkConsultationVisit(this.db, row, visit);
+            updateSchedulingVisit(this.db, visit, 'in_consultation');
+        })();
+        return true;
+    }
+
+    /**
      * Creates a new consultation with all related data (eyes, exams, invoices).
      * Handles secretary mode by skipping clinical data creation.
      *
@@ -333,7 +355,7 @@ export class ConsultationRepository {
                             visit?.source === 'appointment' ? visit.id : null,
                             visit?.source === 'waitlist' ? visit.id : null
                         );
-                        if (visit && (data.status ?? 'pending') === 'pending') {
+                        if (visit && (data.status ?? 'pending') === 'pending' && data.start_visit !== false) {
                             updateSchedulingVisit(this.db, visit, 'in_consultation');
                         }
 

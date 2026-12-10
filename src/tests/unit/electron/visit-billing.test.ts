@@ -210,6 +210,30 @@ describe('consultation completion integrity', () => {
         expect(sqlite.prepare('SELECT COUNT(*) AS count FROM consultations').get()).toMatchObject({ count: 0 });
         expect(sqlite.prepare('SELECT state FROM appointments').get()).toMatchObject({ state: 'present' });
     });
+
+    it('does not start the visit when the secretary pre-fills clinical data', async () => {
+        appointment('visit-1', 'present');
+        const created = await (consultationsRouter.create as any)['~orpc'].handler({ input: {
+            patient_id: 'patient-1', date: now, status: 'pending', type: 'Consultation', exclude_from_stats: false, start_visit: false,
+        } });
+        expect(created?.appointment_id).toBe('visit-1');
+        expect(sqlite.prepare('SELECT state FROM appointments').get()).toMatchObject({ state: 'present' });
+    });
+
+    it('starts the linked visit when the doctor opens a pre-filled consultation', async () => {
+        sqlite.prepare(`INSERT INTO waitlist_entries (id, patient_id, arrived_at, state) VALUES ('wait-1', 'patient-1', ?, 'waiting')`).run(now);
+        consultation('consult-1', now);
+        sqlite.prepare(`UPDATE consultations SET waitlist_id = 'wait-1'`).run();
+        await (consultationsRouter.startVisit as any)['~orpc'].handler({ input: { id: 'consult-1' } });
+        expect(sqlite.prepare('SELECT state FROM waitlist_entries').get()).toMatchObject({ state: 'in_consultation' });
+    });
+
+    it('does not move a finished visit back into consultation', () => {
+        appointment('visit-1', 'paid');
+        consultation('consult-1', now, 'pending', 'visit-1');
+        new ConsultationRepository().startVisit('consult-1');
+        expect(sqlite.prepare('SELECT state FROM appointments').get()).toMatchObject({ state: 'paid' });
+    });
 });
 
 describe('atomic visit payments', () => {

@@ -162,6 +162,7 @@ export function ClinicalDataContent({ onCancel, onSuccess, patientId, patientNam
                     date: getLocalISOString(),
                     type: "Consultation",
                     status: "pending",
+                    start_visit: false,
                     ...payload
                 });
             }

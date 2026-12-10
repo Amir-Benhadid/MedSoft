@@ -66,6 +66,23 @@ export const consultationsRouter = os.router({
         }),
 
     /**
+     * Moves the visit linked to a pending consultation into consultation.
+     *
+     * @param input.id - Consultation ID
+     * @returns Whether the visit state changed
+     */
+    startVisit: os
+        .input(z.object({ id: z.string() }))
+        .handler(async ({ input }) => {
+            const started = new ConsultationRepository().startVisit(input.id);
+            if (started) {
+                broadcastChange('appointments');
+                broadcastChange('waitlist');
+            }
+            return { started };
+        }),
+
+    /**
      * Updates an existing consultation.
      *
      * @param input.id - Consultation ID

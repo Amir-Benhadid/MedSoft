@@ -284,4 +284,6 @@ export const CreateConsultationSchema = ConsultationSchema.omit({
         oph_ants: z.string().optional(),
         gen_ants: z.string().optional(),
     }).optional(),
+    // false when the secretary pre-fills clinical data: the visit stays in the queue until the doctor opens it.
+    start_visit: z.boolean().optional(),
 });

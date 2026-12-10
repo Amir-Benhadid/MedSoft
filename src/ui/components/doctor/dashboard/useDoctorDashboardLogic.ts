@@ -93,7 +93,17 @@ export function useDoctorDashboardLogic({ patientId, consultationId, action, ent
                 });
             }
 
-            if (specificToday) return specificToday;
+            if (specificToday) {
+                // The secretary may have pre-filled this consultation without starting the visit.
+                if (action === 'consultation' && !isSharedRecordFlow) {
+                    try {
+                        await orpcClient.consultations.startVisit({ id: specificToday.id });
+                    } catch (err) {
+                        console.error('Failed to start visit:', err);
+                    }
+                }
+                return specificToday;
+            }
 
             const completedToday = consultations.find(c => {
                 const isWithinRange = (c.date >= start && c.date <= end) || c.date === today;
