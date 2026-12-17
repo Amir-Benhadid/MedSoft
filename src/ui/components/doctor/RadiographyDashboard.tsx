@@ -15,6 +15,8 @@ import { UnsavedConsultationDialog } from './dashboard/UnsavedConsultationDialog
 interface DoctorDashboardProps {
     patientId: string;
     consultationId?: string;
+    action?: 'view' | 'consultation';
+    entrySource?: 'shared_record';
     onBack?: () => void;
 }
 
@@ -26,7 +28,7 @@ const RADIOGRAPHY_TABS = [
     'generic'
 ];
 
-export default function RadiographyDashboard({ patientId, consultationId, onBack }: DoctorDashboardProps) {
+export default function RadiographyDashboard({ patientId, consultationId, action, entrySource, onBack }: DoctorDashboardProps) {
     const {
         patient,
         isPatientLoading,
@@ -52,7 +54,7 @@ export default function RadiographyDashboard({ patientId, consultationId, onBack
         handleCancelSwitch,
         isSwitchingConsultation,
         isActiveConsultationToday
-    } = useDoctorDashboardLogic({ patientId, onBack, mode: 'radiography', consultationId });
+    } = useDoctorDashboardLogic({ patientId, onBack, mode: 'radiography', consultationId, action, entrySource });
 
     const nextAppointmentData = useConsultationStore(state => state.clinicalExam.nextAppointment);
     const handleFinishConsultation = () => {

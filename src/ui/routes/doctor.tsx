@@ -63,6 +63,8 @@ function DoctorPage() {
 							key={patientId}
 							patientId={patientId}
 							consultationId={consultationId}
+							action={action}
+							entrySource={entrySource}
 							onBack={() => setSelectedPatientId(null)}
 						/>
 					</div>
